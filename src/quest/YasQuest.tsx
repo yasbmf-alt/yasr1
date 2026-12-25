@@ -31,12 +31,9 @@ import { sprites } from './battle/sprites';
 import { sfx } from './battle/sfx';
 import { Bioma, BIOMA_NOME, biomaOf, type BiomaId } from './scene/Bioma';
 import { WorldMap, type MapIsland } from './scene/WorldMap';
-import { Cutscene } from './story/Cutscene';
-import { Capitulos } from './story/Capitulos';
-import { CAPITULOS, cenaIlha, cenaPrologo, type Cena } from './story/story';
 import { BattleScreen, DEMO_CAST, DEMO_QUESTIONS, type BattleCast, type BattleQuestion, type TurnResult } from './battle';
 
-type Screen = { s: 'intro' } | { s: 'hub' } | { s: 'mission'; tema: string } | { s: 'porto' } | { s: 'loja' } | { s: 'caderno' } | { s: 'config' } | { s: 'demo'; n: number } | { s: 'historia' } | { s: 'folha' } | { s: 'relampago' };
+type Screen = { s: 'intro' } | { s: 'hub' } | { s: 'mission'; tema: string } | { s: 'porto' } | { s: 'loja' } | { s: 'caderno' } | { s: 'config' } | { s: 'demo'; n: number } | { s: 'folha' } | { s: 'relampago' };
 type SaveSt = (p: Partial<YqState> | ((s: YqState) => Partial<YqState>)) => void;
 
 const WHY: { id: Why; emoji: string; nome: string }[] = [
@@ -245,23 +242,17 @@ export function YasQuest() {
 
   // com o jogo aberto, a página do app por trás não rola junto
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; }; }, []);
-  const [cine, setCine] = useState<Cena | null>(null);
-  const markStory = (id: string) => saveSt((s) => ({ historia: { ...(s.historia ?? {}), [id]: today() } }));
-  const cenas = useMemo(() => [cenaPrologo(diffDays(EXAM.date, today())), ...CAPITULOS().map((t) => cenaIlha(t, dossieOf(t)))], [dossies]); // eslint-disable-line react-hooks/exhaustive-deps
   // o jogo roda em tela cheia, por cima do app (como um console)
   return createPortal(
     <div className="yq-shell">
     <div className="yq-shell-scroll" id="yq-scroll">
     <div className="page yq px">
       {screen.s !== 'intro' && <Hud st={st} onGo={go} current={screen.s} onExit={() => ui.go('trilha')} />}
-      {cine && <Cutscene key={`cs-${cine.id}`} cena={cine} onEnd={() => { markStory(cine.id); const f = cine.onDone; setCine(null); f?.(); }} />}
-      {screen.s === 'historia' && <Capitulos cenas={cenas} vistos={st.historia ?? {}} onPlay={setCine} onBack={() => go({ s: 'hub' })} />}
       {screen.s === 'intro' && <Intro st={st} onStart={() => {
         try { sessionStorage.setItem('yq-intro', '1'); } catch { /* ok */ }
         saveSt({ introDay: today() }); play('mission'); go({ s: 'hub' });
-        if (!st.historia?.prologo) setCine(cenas[0]);
       }} />}
-      {screen.s === 'hub' && <Hub st={st} byTema={byTema} total={questions.length} saveSt={saveSt} onMission={(t) => { play('ignite'); go({ s: 'mission', tema: t }); }} onGo={go} onStory={(t) => setCine(cenas.find((c) => c.id === t) ?? cenaIlha(t, dossieOf(t)))} />}
+      {screen.s === 'hub' && <Hub st={st} byTema={byTema} total={questions.length} saveSt={saveSt} onMission={(t) => { play('ignite'); go({ s: 'mission', tema: t }); }} onGo={go} />}
       {screen.s === 'mission' && (
         <Mission
           key={screen.tema}
@@ -277,7 +268,6 @@ export function YasQuest() {
           saveDuelCards={saveDuelCards}
           dossie={dossieOf(screen.tema)}
           revisao={revisao}
-          onStory={(cena, then) => setCine({ ...cena, onDone: then } as Cena)}
           saveDossieCards={saveDossieCards}
           hasCard={hasCard}
           onHub={() => go({ s: 'hub' })}
@@ -321,7 +311,7 @@ function Hud({ st, onGo, current, onExit }: { st: YqState; onGo: (s: Screen) => 
         </span>
       </button>
       <nav className="px-hud-nav" aria-label="Menu do jogo">
-        {([['hub', '🗺️', 'Missões'], ['historia', '📖', 'Modo história'], ['caderno', '🩹', 'Cicatrizes'], ['porto', '⚓', 'Porto'], ['loja', '🛍️', 'Loja'], ['config', '⚙️', 'Ajustes']] as const).map(([sc, e, l]) => (
+        {([['hub', '🗺️', 'Missões'], ['caderno', '🩹', 'Cicatrizes'], ['porto', '⚓', 'Porto'], ['loja', '🛍️', 'Loja'], ['config', '⚙️', 'Ajustes']] as const).map(([sc, e, l]) => (
           <button key={sc} className={current === sc || (sc === 'hub' && current === 'mission') ? 'is-on' : ''} onClick={() => onGo({ s: sc } as Screen)} aria-label={l} title={l}>
             <span aria-hidden="true">{e}</span>
           </button>
@@ -359,7 +349,7 @@ function Intro({ st, onStart }: { st: YqState; onStart: () => void }) {
 
 const STEP_ICON: Record<string, string> = { chamado: '📜', dojo: '📖', arena: '⚔️', cicatrizes: '🩹', chefao: '👑', oraculo: '🔮', fim: '🏆' };
 
-function Hub({ st, byTema, total, saveSt, onMission, onGo, onStory }: { st: YqState; byTema: Map<string, YqQuestion[]>; total: number; saveSt: SaveSt; onMission: (t: string) => void; onGo: (s: Screen) => void; onStory: (t: string) => void }) {
+function Hub({ st, byTema, total, saveSt, onMission, onGo }: { st: YqState; byTema: Map<string, YqQuestion[]>; total: number; saveSt: SaveSt; onMission: (t: string) => void; onGo: (s: Screen) => void }) {
   const d = today();
   const r = routeOf(st, d);
   const fz = frozen();
@@ -465,7 +455,6 @@ function Hub({ st, byTema, total, saveSt, onMission, onGo, onStory }: { st: YqSt
         </div>
         <div className="wm-sheet-act">
           <PxBtn kind="gold" onClick={() => onMission(sel)}>▶ ENTRAR</PxBtn>
-          <PxBtn kind="ghost" onClick={() => onStory(sel)}>📖 HISTÓRIA</PxBtn>
         </div>
         {(sel !== agora && !done) || iniciada(sel) ? (
           <div className="wm-sheet-more">
@@ -494,11 +483,10 @@ function Hub({ st, byTema, total, saveSt, onMission, onGo, onStory }: { st: YqSt
 
 // ── Missão ─────────────────────────────────────────────────────
 
-function Mission({ tema, st, all, pool, saveSt, saveQ, markVisit, logSession, makeCard, saveDuelCards, dossie, revisao, saveDossieCards, hasCard, onStory, onHub, onPorto, onNext }: {
+function Mission({ tema, st, all, pool, saveSt, saveQ, markVisit, logSession, makeCard, saveDuelCards, dossie, revisao, saveDossieCards, hasCard, onHub, onPorto, onNext }: {
   tema: string; st: YqState; all: YqQuestion[]; pool: YqQuestion[]; saveSt: SaveSt; saveQ: (q: YqQuestion) => void;
   markVisit: (t: string, s: ('estudar' | 'batalha' | 'grimorio')[]) => void; logSession: (type: 'leitura' | 'questoes', min: number, tema: string, q?: { n: number; ok: number }) => void;
   makeCard: (q: YqQuestion, silent?: boolean) => void; saveDuelCards: (tema: string, d: Duel[]) => void; onHub: () => void; onPorto: () => void; onNext: (t: string) => void;
-  onStory: (c: Cena, then?: () => void) => void;
   revisao?: YqRevisao;
   dossie?: YqDossie; saveDossieCards: (tema: string, cs: DossieCard[], silent?: boolean) => number; hasCard: (tema: string, c: DossieCard) => boolean;
 }) {
@@ -550,7 +538,6 @@ function Mission({ tema, st, all, pool, saveSt, saveQ, markVisit, logSession, ma
       ? [tema === FINAL ? 'Ilha Final. O Hospital da Prova. SRAG, suas revanches e as doses de todas as ilhas.' : 'Revanche geral: todos os fantasmas dos seus erros, juntos. Que lindo.', 'Sem Dojo agora: direto pra Arena. Bora?']
       : [dossie?.dialogos.preparacao[0] ?? (island ? FALAS[island.slug]?.bigodes.entrada : undefined) ?? (CHAMADO[tema] ?? [`Missão: ${tema}.`])[0], `Primeiro o Dojo: ${dossie ? 'resumo-mestre e ' : ''}${DOJO_MIN} min de leitura (pode parar antes ou ir além). Depois a Arena.`];
     const accept = () => (special ? toArena() : setProg({ step: 'dojo', dojoStart: new Date().toISOString() }));
-    if (tema !== REVANCHE && !st.historia?.[tema] && st.direto === false) return <StoryGate tema={tema} dossie={dossie} onStory={onStory} onHub={onHub} />;
     return (
       <Scene kind="day" bioma={biomaOf(tema)} dim>
         <button className="px-back" onClick={onHub}>◀ MAPA</button>
@@ -569,7 +556,6 @@ function Mission({ tema, st, all, pool, saveSt, saveQ, markVisit, logSession, ma
             </motion.span>
           </div>
         </div>
-        {tema !== REVANCHE && <button className="dz-skip" onClick={() => onStory(cenaIlha(tema, dossie))}>📖 rever a história</button>}
         <Dialog lines={lines} serious={serious} choicesNow={st.direto !== false}>
           <PxBtn kind="gold" onClick={accept}>⚔️ ACEITAR MISSÃO</PxBtn>
           <PxBtn kind="ghost" onClick={onHub}>Depois</PxBtn>
@@ -714,18 +700,6 @@ function Mission({ tema, st, all, pool, saveSt, saveQ, markVisit, logSession, ma
   return (
     <WinScreen st={st} title="MISSÃO COMPLETA!" sub={labelOf(tema)} onGo={() => { markVisit(tema, ['estudar', 'batalha', 'grimorio']); if (next) onNext(next); else onHub(); }} goLabel={next ? `▶ PRÓXIMA: ${labelOf(next).toUpperCase()}` : '▶ VOLTAR AO MAPA'}
       extra={<PxBtn kind="ghost" onClick={() => { setProg({ step: 'chamado', aRes: [], bRes: [], boss: [], arena: [] }); ui.toast('Missão reiniciada.'); }}>Jogar de novo</PxBtn>} />
-  );
-}
-
-/** abre a cena do capítulo assim que a missão começa (só na primeira vez) */
-function StoryGate({ tema, dossie, onStory, onHub }: { tema: string; dossie?: YqDossie; onStory: (c: Cena, then?: () => void) => void; onHub: () => void }) {
-  useEffect(() => { onStory(cenaIlha(tema, dossie)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Scene kind="day" bioma={biomaOf(tema)} dim>
-      <button className="px-back" onClick={onHub}>◀ MAPA</button>
-      <div className="px-chamado"><span className="px-mission-tag">📖 MODO HISTÓRIA</span><h2 className="px-h">{labelOf(tema).toUpperCase()}</h2></div>
-      <div className="hb-start"><PxBtn kind="gold" onClick={() => onStory(cenaIlha(tema, dossie))}>▶ ASSISTIR O CAPÍTULO</PxBtn></div>
-    </Scene>
   );
 }
 
@@ -1157,7 +1131,6 @@ function Config({ st, saveSt, onBack, onIntro, onDemo }: { st: YqState; saveSt: 
       <p className="px-small">No Dojo de cada missão você escolhe qual PDF e a página daquela ilha.</p>
       <h3 className="px-h3">⚡ ENTRAR DIRETO</h3>
       <label className="px-toggle"><input type="checkbox" checked={st.direto !== false} onChange={(e) => saveSt({ direto: e.target.checked })} /> Pular a abertura, as falas antes de aceitar a missão e a conversa antes da batalha</label>
-      <p className="px-small">As histórias continuam no 📖 Modo História, para ver quando quiser.</p>
       <PxBtn kind="ghost" onClick={onIntro}>🎬 REVER A ABERTURA</PxBtn>
       <p className="px-small">Versão do jogo: 23/11 · entrar direto, sem bloqueio no dia da prova.</p>
       <PxBtn kind="ghost" onClick={onDemo}>🎮 BATALHA DE DEMONSTRAÇÃO</PxBtn>
