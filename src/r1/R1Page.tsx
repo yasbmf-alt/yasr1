@@ -23,6 +23,14 @@ const share = (n: number, total: number) => `${((n / total) * 100).toFixed(1).re
 // figurinha rara: os temas que mais caem (os ~20% do topo no PSU)
 const RARE_MIN = [...themeByKey.values()].map((t) => t.p).sort((a, b) => b - a)[Math.floor(themeByKey.size * 0.2)] ?? 99;
 const isRare = (t: PlanTheme) => t.p >= RARE_MIN && t.p > 0;
+// figurinha colada = checklist completo + pelo menos 80% de acerto em 10 questões ou mais
+export const MIN_Q = 10;
+export const MIN_ACC = 0.8;
+export const isGot = (r: ThemeRow) => r.pct === 1 && r.questions >= MIN_Q && r.correct / r.questions >= MIN_ACC;
+const needs = (r: ThemeRow) =>
+  r.pct < 1 ? `faltam ${r.t.it.length - r.done} itens do checklist`
+    : r.questions < MIN_Q ? `faça ${MIN_Q - r.questions} questões${r.questions ? ' a mais' : ''} para colar`
+      : `acerto em ${pc(r.correct / r.questions)}: chegue a 80% para colar`;
 // pontos: 10 por item marcado; tema raro vale o dobro
 const ptsOf = (r: ThemeRow) => r.done * (isRare(r.t) ? 20 : 10);
 const MAX_PTS = [...themeByKey.values()].reduce((a, t) => a + t.it.length * (isRare(t) ? 20 : 10), 0);
@@ -75,7 +83,7 @@ export default function R1Page() {
           </div>
         </div>
         <div className="r1x-stats">
-          <div><b>{sum.themesDone}</b>figurinhas</div>
+          <div><b>{rows.filter(isGot).length}</b>figurinhas</div>
           <div><b>{pc(sum.psuPct)}</b>do PSU</div>
           <div><b>{sum.accuracy == null ? '—' : pc(sum.accuracy)}</b>acertos</div>
         </div>
@@ -223,15 +231,15 @@ function Album({ rows, onOpen }: { rows: ThemeRow[]; onOpen: (k: string) => void
   const [spec, setSpec] = useState(() => SPECIALTIES[0].n);
   const sp = SPECIALTIES.find((x) => x.n === spec)!;
   const list = rows.filter((r) => r.t.e === spec).sort((a, b) => b.t.p - a.t.p || a.t.n.localeCompare(b.t.n, 'pt-BR'));
-  const got = rows.filter((r) => r.pct === 1).length;
-  const gotHere = list.filter((r) => r.pct === 1).length;
+  const got = rows.filter(isGot).length;
+  const gotHere = list.filter(isGot).length;
   return (
     <section className="r1x-album" style={{ ['--c' as string]: sp.c, ['--k' as string]: sp.k }}>
       <div className="r1x-alb-h"><h2 className="r1x-h">📖 Álbum da R1</h2><small>{got} de {rows.length} figurinhas</small></div>
       <div className="r1x-pages" role="tablist" aria-label="Páginas do álbum">
         {SPECIALTIES.map((x) => {
           const mine = rows.filter((r) => r.t.e === x.n);
-          const full = mine.length > 0 && mine.every((r) => r.pct === 1);
+          const full = mine.length > 0 && mine.every(isGot);
           return (
             <button key={x.n} role="tab" aria-selected={x.n === spec} className={x.n === spec ? 'is-on' : ''} style={{ ['--k' as string]: x.k, ['--c' as string]: x.c }} onClick={() => { play('page'); setSpec(x.n); }}>
               {x.n}{full ? ' 🏅' : ''}
@@ -239,19 +247,21 @@ function Album({ rows, onOpen }: { rows: ThemeRow[]; onOpen: (k: string) => void
           );
         })}
       </div>
-      <div className="r1x-alb-p"><span className="pg">pág. {spec}</span><small>{gotHere}/{list.length} · ★ = cai muito</small></div>
+      <div className="r1x-alb-p"><span className="pg">pág. {spec}</span><small>{gotHere}/{list.length} · ★ cai muito · cola com 80% de acerto</small></div>
       <AnimatePresence mode="wait">
         <motion.div key={spec} className="r1x-grid" initial={{ rotateY: -60, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={{ rotateY: 60, opacity: 0 }} transition={{ duration: 0.25 }}>
           {list.map((r, i) => {
-            const full = r.pct === 1;
+            const full = isGot(r);
+            const silver = !full && r.pct === 1; // checklist feito, falta o acerto
             const rare = isRare(r.t);
             return (
-              <button key={r.t.k} className={`r1x-stk ${full ? 'is-got' : r.done ? 'is-half' : ''} ${rare ? 'is-rare' : ''}`} onClick={() => { play('pop'); onOpen(r.t.k); }} aria-label={`${r.t.n}${full ? ', completa' : r.done ? `, ${r.done} de ${r.t.it.length}` : ''}`}>
+              <button key={r.t.k} className={`r1x-stk ${full ? 'is-got' : silver ? 'is-silver' : r.done ? 'is-half' : ''} ${rare ? 'is-rare' : ''}`} onClick={() => { play('pop'); onOpen(r.t.k); }} aria-label={`${r.t.n}${full ? ', colada' : `, ${needs(r)}`}`} title={full ? 'colada!' : needs(r)}>
                 <span className="n">{i + 1}</span>
                 {rare && <i>★</i>}
                 {full || r.done ? <PlanIcon name={r.t.ic} size={30} /> : <b>?</b>}
                 <small>{r.t.n}</small>
-                {!full && r.done > 0 && <span className="mini"><i style={{ width: pc(r.pct) }} /></span>}
+                {!full && !silver && r.done > 0 && <span className="mini"><i style={{ width: pc(r.pct) }} /></span>}
+                {silver && <span className="acc">{r.questions ? pc(r.correct / r.questions) : '0 q'}</span>}
               </button>
             );
           })}
@@ -278,6 +288,7 @@ function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: Th
               {th.m ? <span>prioritário Medway</span> : null}
             </div>
           </div>
+          {row && <p className={`r1x-need ${isGot(row) ? 'is-ok' : ''}`}>{isGot(row) ? '🎴 Figurinha colada!' : `🎴 ${needs(row)}`}{row.questions > 0 ? ` · ${row.correct}/${row.questions} certas` : ''}</p>}
           <MedwayButton theme={th} />
           <Checklist theme={th} />
           {row && <ThemeLinks r={row} />}
@@ -312,8 +323,8 @@ function Territories({ rows }: { rows: ThemeRow[] }) {
 
 function Medals({ rows }: { rows: ThemeRow[] }) {
   const s = planSummary(rows);
-  const full = rows.filter((r) => r.pct === 1);
-  const specFull = SPECIALTIES.filter((x) => { const m = rows.filter((r) => r.t.e === x.n); return m.length && m.every((r) => r.pct === 1); }).length;
+  const full = rows.filter(isGot);
+  const specFull = SPECIALTIES.filter((x) => { const m = rows.filter((r) => r.t.e === x.n); return m.length && m.every(isGot); }).length;
   const area = (a: Area) => planSummary(rows.filter((r) => r.t.a === a)).pct;
   const list: [string, string, boolean][] = [
     ['🌱', 'Primeiro item', s.done > 0],
@@ -495,5 +506,21 @@ function PlanSettings() {
         )}
       </div>
     </details>
+  );
+}
+
+/** a carta do dia, com a ficha e os cadernos, para usar na página Hoje */
+export function HojeCard() {
+  const { data } = useStore();
+  const rows = useMemo(() => planRows(data), [data]);
+  const byKey = useMemo(() => new Map(rows.map((r) => [r.t.k, r])), [rows]);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [caderno, setCaderno] = useState<string | null>(null);
+  return (
+    <>
+      <TodayCard byKey={byKey} onOpen={setSheet} onCaderno={setCaderno} />
+      <ThemeSheet k={sheet} row={sheet ? byKey.get(sheet) : undefined} onClose={() => setSheet(null)} onCaderno={(k) => { setSheet(null); setCaderno(k); }} />
+      <Caderno k={caderno} onClose={() => setCaderno(null)} />
+    </>
   );
 }
