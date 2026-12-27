@@ -1,3 +1,4 @@
+import { BookPdfs } from '../components/BookPdfs';
 import { EventDecor } from '../components/EventDecor';
 import { burst, multiTap } from '../logic/fx';
 import { today } from '../logic/dates';
@@ -357,9 +358,9 @@ function OpenBook({ topicId, macete, onClose }: { topicId: string; macete?: stri
   const ui = useUI();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<'metricas' | 'lembretes' | 'macetes'>(macete ? 'macetes' : 'metricas');
+  const [page, setPage] = useState<'metricas' | 'cadernos' | 'lembretes' | 'macetes'>(macete ? 'macetes' : 'metricas');
   const [turn, setTurn] = useState(0);
-  const goPage = (p: 'metricas' | 'lembretes' | 'macetes') => {
+  const goPage = (p: 'metricas' | 'cadernos' | 'lembretes' | 'macetes') => {
     if (p === page) return;
     play('page');
     setTurn((x) => x + 1);
@@ -398,7 +399,7 @@ function OpenBook({ topicId, macete, onClose }: { topicId: string; macete?: stri
           <span className="pl-stage">No jardim: {STAGE_LABEL[st.stage].toLowerCase()}</span>
         </motion.div>
         <div className="book-tabs" role="tablist" aria-label="Páginas do livro">
-          {([['metricas', 'Métricas'], ['lembretes', `Lembretes${data.notes.filter((n) => n.topicId === t.id).length ? ` · ${data.notes.filter((n) => n.topicId === t.id).length}` : ''}`], ['macetes', `Macetes${data.macetes.filter((m) => m.topicId === t.id).length ? ` · ${data.macetes.filter((m) => m.topicId === t.id).length}` : ''}`]] as const).map(([id, label]) => (
+          {([['metricas', 'Métricas'], ['cadernos', `Cadernos${t.pdfs?.length ? ` · ${t.pdfs.length}` : ''}`], ['lembretes', `Lembretes${data.notes.filter((n) => n.topicId === t.id).length ? ` · ${data.notes.filter((n) => n.topicId === t.id).length}` : ''}`], ['macetes', `Macetes${data.macetes.filter((m) => m.topicId === t.id).length ? ` · ${data.macetes.filter((m) => m.topicId === t.id).length}` : ''}`]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={page === id} className={`book-tab bt-${id} ${page === id ? 'is-on' : ''}`} onClick={() => goPage(id)}>{label}</button>
           ))}
         </div>
@@ -408,6 +409,7 @@ function OpenBook({ topicId, macete, onClose }: { topicId: string; macete?: stri
               <motion.div key={turn} className="leaf" initial={{ rotateY: 0, opacity: 1 }} animate={{ rotateY: -175, opacity: 0.2 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: [0.4, 0.1, 0.3, 1] }} aria-hidden="true" />
             )}
           </AnimatePresence>
+          {page === 'cadernos' && <motion.div key="c" className="pr-content" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}><BookPdfs topic={t} /></motion.div>}
           {page === 'lembretes' && <motion.div key="l" className="pr-content" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}><BookNotes topic={t} /></motion.div>}
           {page === 'macetes' && <motion.div key="m" className="pr-content" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}><BookMacetes topic={t} initial={macete} /></motion.div>}
           {page === 'metricas' && <motion.div key="x" className="pr-content" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>

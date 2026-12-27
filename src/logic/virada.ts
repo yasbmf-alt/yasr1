@@ -14,7 +14,7 @@ export function viradaSnapshot(d: DataSnapshot, hoje: string): { next: DataSnaps
   const nomes = new Set(d.simulados.flatMap((s) => s.wrongTopics.map((n) => n.trim().toLowerCase())));
   const usados = new Set(d.simulados.flatMap((s) => (s.errors ?? []).map((g) => g.topicId).filter(Boolean) as string[]));
   const topics = d.topics
-    .filter((t) => usados.has(t.id) || nomes.has(t.name.trim().toLowerCase()) || !!t.map)
+    .filter((t) => usados.has(t.id) || nomes.has(t.name.trim().toLowerCase()) || !!t.map || !!t.pdfs?.length)
     // o tema fica, mas o progresso de estudo dele recomeça
     .map((t) => ({ ...t, checks: undefined, nextReviewOverride: null }));
   const sessions = d.sessions.filter((s) => !!s.simuladoId && simIds.has(s.simuladoId));

@@ -109,6 +109,7 @@ export interface Mission {
   plan?: 'r1'; // veio do Plano 2027 (aba R1)
 }
 
+export interface TopicPdf { id: string; name: string; assetId: string; size: number; addedAt: string; color?: string; lastPage?: number }
 export interface Topic {
   id: string;
   name: string;
@@ -121,6 +122,7 @@ export interface Topic {
   r1?: string; // tema correspondente no Plano 2027 (aba R1)
   checks?: string[]; // itens do checklist "o que cai" já marcados
   map?: ConceptMap; // mapa conceitual único do tema (compartilhado por todos os simulados)
+  pdfs?: TopicPdf[]; // cadernos em PDF anexados ao livrinho do tema
 }
 
 // ── Mapa conceitual ────────────────────────────────────────────
