@@ -39,3 +39,26 @@ export function Checklist({ theme }: { theme: PlanTheme }) {
     </ul>
   );
 }
+
+/** botão da aula na Medway: usa o link que ela colou, ou o do plano; sem link, pede um */
+export function MedwayButton({ theme, className = 'btn btn-secondary' }: { theme: PlanTheme; className?: string }) {
+  const { data, snapshot, saveTopic } = useStore();
+  const topic = topicOfTheme(data.topics, theme.k);
+  const url = topic?.aulaUrl || theme.md;
+  const edit = () => {
+    const v = window.prompt(`Link da aula de “${theme.n}” na Medway:`, url ?? '');
+    if (v == null) return;
+    const clean = v.trim();
+    if (clean && !/^https?:\/\//i.test(clean)) { window.alert('Cole o link completo, começando com https://'); return; }
+    const cur = topicOfTheme(snapshot().topics, theme.k) ?? newTopic(theme);
+    saveTopic({ ...cur, aulaUrl: clean || undefined });
+    play('pop');
+  };
+  if (!url) return <button type="button" className={className} onClick={edit}>🔗 Colar link da aula</button>;
+  return (
+    <span className="md-btn">
+      <a className={className} href={url} target="_blank" rel="noopener noreferrer" onClick={() => play('pop')}>▶ Aula Medway</a>
+      <button type="button" className="md-edit" onClick={edit} aria-label="Trocar o link da aula" title="Trocar o link da aula">✎</button>
+    </span>
+  );
+}

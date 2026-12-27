@@ -16,7 +16,7 @@ import { useRewards } from '../components/useRewards';
 import { MissionArt } from '../components/MissionArt';
 import { internatoTheme, missionKindLabel } from '../logic/missionTheme';
 import { ThemePicker } from './TrilhaForms';
-import { Checklist } from '../r1/Checklist';
+import { Checklist, MedwayButton } from '../r1/Checklist';
 import { checkedOf, dayChip, themeByKey } from '../r1/plano';
 
 export function MissionPanel({ missionId, onClose }: { missionId: string | null; onClose: () => void }) {
@@ -264,6 +264,7 @@ function PanelBody({ m, onClose }: { m: Mission; onClose: () => void }) {
                 <h3 className="h-section">O que cai</h3>
                 <span className="muted small mono">{checkedOf(theme, topic).length}/{theme.it.length} · PSU {theme.p} · INEP {theme.i}</span>
               </div>
+              <MedwayButton theme={theme} />
               <Checklist theme={theme} />
             </section>
           );

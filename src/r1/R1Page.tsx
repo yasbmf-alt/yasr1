@@ -9,7 +9,7 @@ import type { Area } from '../types';
 import { addDays, diffDays, fmtRange, today } from '../logic/dates';
 import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
-import { Checklist } from './Checklist';
+import { Checklist, MedwayButton } from './Checklist';
 import { PlanIcon } from './PlanIcon';
 import { BookPdfs } from '../components/BookPdfs';
 import {
@@ -156,6 +156,7 @@ function TodayCard({ byKey, onOpen, onCaderno }: { byKey: Map<string, ThemeRow>;
       <Checklist theme={th} />
       <div className="r1x-go">
         {mission ? <button className="btn btn-primary" onClick={() => ui.openMission(mission.id)}>▶ Estudar agora</button> : <button className="btn btn-primary" onClick={() => onOpen(k)}>Ver o tema</button>}
+        <MedwayButton theme={th} />
         <button className="btn btn-secondary" onClick={() => onCaderno(k)}>📒 Caderno{(r?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${r!.topic!.pdfs!.length}` : ''}</button>
       </div>
       <p className="r1x-pts">+{isRare(th) ? 20 : 10} pontos por item · figurinha ao completar!</p>
@@ -277,6 +278,7 @@ function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: Th
               {th.m ? <span>prioritário Medway</span> : null}
             </div>
           </div>
+          <MedwayButton theme={th} />
           <Checklist theme={th} />
           {row && <ThemeLinks r={row} />}
           <button className="btn btn-secondary" onClick={() => onCaderno(th.k)}>📒 Cadernos deste tema{(row?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${row!.topic!.pdfs!.length}` : ''}</button>

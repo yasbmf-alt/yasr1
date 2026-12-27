@@ -15,6 +15,7 @@ export interface PlanTheme {
   m: number; // 1 = prioritário na Medway
   it: string[]; // o que cai (checklist)
   ic: string; // ícone
+  md?: string; // link da aula na Medway (busca pelo tema)
 }
 export interface PlanSpecialty { n: string; a: Area; c: string; k: string; ic: string }
 interface PlanDay { d: string; t?: string; rv?: string[]; e?: string[]; n?: string; it?: string[] }

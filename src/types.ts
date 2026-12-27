@@ -122,6 +122,7 @@ export interface Topic {
   r1?: string; // tema correspondente no Plano 2027 (aba R1)
   checks?: string[]; // itens do checklist "o que cai" já marcados
   map?: ConceptMap; // mapa conceitual único do tema (compartilhado por todos os simulados)
+  aulaUrl?: string; // link da aula (Medway) colado por ela; vale mais que o do plano
   pdfs?: TopicPdf[]; // cadernos em PDF anexados ao livrinho do tema
 }
 

@@ -3633,3 +3633,7 @@ html.corr-wide .corr-log .cw-clock { font-size: 20px; }
 .pdf-ck-in h3 { font: 800 22px var(--font-display); margin: 0 0 8px; }
 .pdf-ck-ey { margin: 0; font-family: 'Caveat', cursive; font-size: 20px; color: var(--rosa-ink); }
 .pdf-ck-page { padding: 22px 18px; height: auto !important; min-height: 300px; background: #fffdf6; }
+.md-btn { display: inline-flex; align-items: stretch; gap: 4px; flex: 1 1 140px; }
+.md-btn > a { flex: 1; justify-content: center; text-decoration: none; }
+.md-edit { border: 0; background: var(--surface-2); color: var(--muted); border-radius: 12px; width: 38px; cursor: pointer; font-size: 15px; }
+.r1-panel .md-btn { margin: 4px 0 10px; }
