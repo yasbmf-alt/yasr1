@@ -18,6 +18,7 @@ import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
 import { burst } from '../logic/fx';
 import type { DayMark, Mission, Session } from '../types';
+import { COVERS, TAB_SETS, coverOf, inkOn, tabsOf } from './colors';
 import { cardLook, dayInfo, moveMission, nextFreeDay, stepLabel, weekDays, weekdayOf, type DayInfo } from './day';
 
 const DOW_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -288,21 +289,24 @@ export function Notebook({ onOpen, agenda }: { onOpen: (id: string) => void; age
   const editEvent = (id: string, date: string) => { setOcc(date); setEditing({ id, date }); };
   const pageKey = view === 'semana' ? weekStart(cursor) : view === 'dia' ? cursor : cursor.slice(0, 7);
   const tabs: [View, string][] = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']];
-  const cover = data.settings.plannerCover ?? 'rosa';
-  const nextCover = () => {
-    const all = ['rosa', 'vichy', 'coracoes', 'folha'] as const;
-    const nx = all[(all.indexOf(cover) + 1) % all.length];
-    play('flip');
-    saveSettings({ plannerCover: nx });
+  const cover = coverOf(data.settings.plannerCover);
+  const tset = tabsOf(data.settings.plannerTabs);
+  const [paint, setPaint] = useState(false);
+  const vars = {
+    ['--nb-cover' as string]: cover.hex,
+    ['--nb-t1' as string]: tset.c[0], ['--nb-i1' as string]: inkOn(tset.c[0]),
+    ['--nb-t2' as string]: tset.c[1], ['--nb-i2' as string]: inkOn(tset.c[1]),
+    ['--nb-t3' as string]: tset.c[2], ['--nb-i3' as string]: inkOn(tset.c[2]),
   };
   return (
-    <div className={`nb nb-${cover} ${agenda ? 'nb-agenda' : ''}`}>
+    <div className={`nb ${cover.id === 'branco' ? 'nb-white' : ''} ${agenda ? 'nb-agenda' : ''}`} style={vars}>
       <div className="nb-tabs" role="tablist" aria-label="Ver o caderno por">
         {tabs.map(([v, l]) => (
           <button key={v} role="tab" aria-selected={view === v} className={`nb-tab t-${v} ${view === v ? 'is-on' : ''}`} onClick={() => setView(v)}>{l}</button>
         ))}
-        <button className="nb-tab t-capa" onClick={nextCover} aria-label="Trocar a capa do caderno" title="Trocar a capa">🎨</button>
+        <button className="nb-tab t-capa" onClick={() => { play('pop'); setPaint(true); }} aria-label="Cores do caderno" title="Cores do caderno">🎨</button>
       </div>
+      <PaintSheet open={paint} onClose={() => setPaint(false)} />
       <div className="nb-cover">
         <div className="nb-spiral" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
         <div className="nb-page-wrap">
@@ -329,6 +333,36 @@ export function Notebook({ onOpen, agenda }: { onOpen: (id: string) => void; age
       </div>
       <EventEditor draft={editing} occurrence={occ} onClose={() => setEditing(null)} />
     </div>
+  );
+}
+
+function PaintSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data, saveSettings } = useStore();
+  const cover = coverOf(data.settings.plannerCover);
+  const tset = tabsOf(data.settings.plannerTabs);
+  return (
+    <Modal open={open} onClose={onClose} title="🎨 Cores do caderno">
+      <div className="paint">
+        <h4>Capa <small>{cover.name}</small></h4>
+        <div className="paint-covers">
+          {COVERS.map((c) => (
+            <button key={c.id} className={c.id === cover.id ? 'is-on' : ''} style={{ background: c.hex }} onClick={() => { play('pop'); saveSettings({ plannerCover: c.id }); }} aria-label={c.name} title={c.name}>
+              {c.id === cover.id && <span style={{ color: inkOn(c.hex) }}>✓</span>}
+            </button>
+          ))}
+        </div>
+        <h4>Abas <small>{tset.name}</small></h4>
+        <div className="paint-tabs">
+          {TAB_SETS.map((t) => (
+            <button key={t.id} className={t.id === tset.id ? 'is-on' : ''} onClick={() => { play('pop'); saveSettings({ plannerTabs: t.id }); }}>
+              <span className="paint-trio">{t.c.map((h, i) => <i key={i} style={{ background: h }} />)}</span>
+              {t.name}
+            </button>
+          ))}
+        </div>
+        <button className="btn btn-primary" onClick={onClose}>Pronto</button>
+      </div>
+    </Modal>
   );
 }
 
