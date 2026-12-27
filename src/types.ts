@@ -241,6 +241,7 @@ export interface Settings {
   todos?: TodoItem[]; // post-it de tarefinhas da página inicial
   r1Plan?: string; // versão do Plano 2027 já montada na trilha
   examRuns?: ExamRun[]; // modo prova (maratonas de estudo em semana de prova)
+  arquivos?: { ano: string; at: string; assetId?: string; counts: Record<string, number> }[]; // viradas de ano guardadas
 }
 
 export type ExamStepKind = 'tema' | 'flashcards' | 'questoes' | 'prova' | 'correcao' | 'revisao' | 'pausa' | 'premio' | 'bonus' | 'pegadinha' | 'outro';

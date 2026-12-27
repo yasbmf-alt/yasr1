@@ -14,6 +14,7 @@ import { today } from '../logic/dates';
 import { play, setSoundVolume } from '../logic/sound';
 import { Recompensas, CartasCfg, SonsProprios } from './ConfigExtras';
 import { EventosCfg } from './ConfigEventos';
+import { ViradaSection } from './Virada';
 
 type CfgTab = 'geral' | 'eventos' | 'recompensas' | 'cartas' | 'sons' | 'ilustracoes';
 const CFG_TABS: { id: CfgTab; label: string }[] = [
@@ -147,6 +148,7 @@ export function Configuracoes() {
         </section>
 
         <PhrasesSection />
+        <ViradaSection />
         <DataSection mode={mode} data={data} />
       </div>
       )}
