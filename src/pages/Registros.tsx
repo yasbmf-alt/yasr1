@@ -471,7 +471,7 @@ function EntryCard({ e, open, fresh, nextReview, onToggle, onEdit, onDuplicate }
             {!isSim && e.s.focus && <span className="tiny-tag">foco</span>}
             {minutes ? <span>{fmtMinutes(minutes)}</span> : null}
             {q ? <span>{q} {!isSim && e.s.type === 'flashcards' ? 'cartões' : 'questões'}</span> : null}
-            {!isSim && e.s.type === 'videoaula' && e.s.watched && <span>{e.s.watched === 'completa' ? 'aula completa' : 'aula parcial'}</span>}
+            {!isSim && e.s.type === 'videoaula' && e.s.watched && <span>{e.s.watched === 'completa' ? 'teoria completa' : 'teoria parcial'}</span>}
             {!isSim && e.s.type === 'revisao' && e.s.method && <span>{e.s.method}</span>}
           </span>
         </span>
@@ -513,7 +513,7 @@ function SessionDetail({ s, topic, nextReview, onEdit, onDuplicate }: { s: Sessi
   facts.push(['Data', fmtShort(s.date)]);
   if (topic) facts.push(['Área', `${areaOf(topic.area).short}${topic.specialty ? ` · ${topic.specialty}` : ''}`]);
   if (s.minutes) facts.push([s.type === 'videoaula' ? 'Duração' : 'Tempo', fmtMinutes(s.minutes)]);
-  if (s.type === 'videoaula' && s.watched) facts.push(['Conclusão', s.watched === 'completa' ? 'Assistiu tudo' : 'Assistiu uma parte']);
+  if (s.type === 'videoaula' && s.watched) facts.push(['Conclusão', s.watched === 'completa' ? 'Viu tudo' : 'Viu uma parte']);
   if (s.questions) {
     facts.push([s.type === 'flashcards' ? 'Cartões' : 'Questões', String(s.questions)]);
     if (s.correct != null) {

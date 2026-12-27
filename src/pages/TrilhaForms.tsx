@@ -97,7 +97,7 @@ export function ChapterEditor({ value, onClose, onSaved }: { value: Chapter | 'n
 // ── Nova missão ───────────────────────────────────────────────
 
 const DEFAULT_ACTS: { type: ActivityType; label: string }[] = [
-  { type: 'videoaula', label: 'Videoaula' },
+  { type: 'videoaula', label: 'Teoria' },
   { type: 'questoes', label: 'Questões' },
   { type: 'revisao', label: 'Revisão' },
   { type: 'flashcards', label: 'Flashcards' },

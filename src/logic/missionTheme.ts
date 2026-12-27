@@ -18,4 +18,4 @@ export const internatoTheme = (id: InternatoTheme | undefined) => INTERNATO_THEM
 
 export const SIM_COLOR_BG = 'var(--lilas)';
 export const missionKindLabel = (m: Mission) =>
-  m.kind === 'internato' ? `Internato · ${internatoTheme(m.theme).label}` : m.kind === 'simulado' ? (m.simTask === 'corrigir' ? 'Correção de simulado' : 'Simulado') : 'Missão Medway';
+  m.kind === 'internato' ? `Internato · ${internatoTheme(m.theme).label}` : m.kind === 'simulado' ? (m.simTask === 'corrigir' ? 'Correção de simulado' : 'Simulado') : m.kind === 'revisao' ? 'Revisão' : m.plan === 'r1' ? 'Plano R1' : 'Missão Medway';

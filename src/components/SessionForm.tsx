@@ -22,7 +22,7 @@ export function draftFields(d: SessionDraft): Partial<Session> {
 }
 
 const TYPE_HINT: Partial<Record<ActivityType, string>> = {
-  videoaula: 'Data, duração e se você assistiu tudo.',
+  videoaula: 'Data, duração e se você viu tudo.',
   questoes: 'Quantas fez, quantas acertou e onde errou.',
   revisao: 'Como revisou e quão seguro você se sente.',
   flashcards: 'Quantos cartões e quantos acertou.',
@@ -123,8 +123,8 @@ export function RegisterForm({ type, initial, onSubmit, onCancel, submitLabel = 
       {type === 'videoaula' && (
         <div className="chip-field">
           <span className="field-label">Conclusão</span>
-          <div className="chip-row" role="radiogroup" aria-label="Conclusão da aula">
-            {([['completa', 'Assisti tudo'], ['parcial', 'Assisti uma parte']] as const).map(([v, l]) => (
+          <div className="chip-row" role="radiogroup" aria-label="Conclusão da teoria">
+            {([['completa', 'Vi tudo'], ['parcial', 'Vi uma parte']] as const).map(([v, l]) => (
               <button key={v} type="button" role="radio" aria-checked={watched === v} className={`chip-toggle ${watched === v ? 'is-on' : ''}`} onClick={() => setWatched(watched === v ? null : v)}>{l}</button>
             ))}
           </div>

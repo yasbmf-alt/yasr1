@@ -216,7 +216,7 @@ export function EventEditor({ draft, occurrence, onClose }: { draft: EventDraft 
 
         {existing && ev.activityId && !ev.recurrence && (
           <div className="split-box">
-            <span>Videoaula longa? Divida em</span>
+            <span>Teoria longa? Divida em</span>
             <input id="ev-parts" className="mini-input" inputMode="numeric" value={parts} onChange={(e) => setParts(e.target.value)} aria-label="Número de partes" />
             <span>partes, uma por dia</span>
             <button type="button" className="btn btn-quiet btn-sm" onClick={split}>Dividir</button>

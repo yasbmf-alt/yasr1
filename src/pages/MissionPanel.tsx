@@ -16,13 +16,15 @@ import { useRewards } from '../components/useRewards';
 import { MissionArt } from '../components/MissionArt';
 import { internatoTheme, missionKindLabel } from '../logic/missionTheme';
 import { ThemePicker } from './TrilhaForms';
+import { Checklist } from '../r1/Checklist';
+import { checkedOf, dayChip, themeByKey } from '../r1/plano';
 
 export function MissionPanel({ missionId, onClose }: { missionId: string | null; onClose: () => void }) {
   const { data } = useStore();
   const m = data.missions.find((x) => x.id === missionId);
   return (
     <Drawer open={!!m} onClose={onClose} label={m?.label ?? 'Missão'}>
-      {m && (m.kind === 'simulado' ? <SimMissionBody key={m.id} m={m} onClose={onClose} /> : <PanelBody key={m.id} m={m} onClose={onClose} />)}
+      {m && (m.kind === 'simulado' ? <SimMissionBody key={m.id} m={m} onClose={onClose} /> : m.kind === 'revisao' ? <RevMissionBody key={m.id} m={m} onClose={onClose} /> : <PanelBody key={m.id} m={m} onClose={onClose} />)}
     </Drawer>
   );
 }
@@ -87,7 +89,7 @@ function PanelBody({ m, onClose }: { m: Mission; onClose: () => void }) {
           <MissionArt m={m} area={topic?.area ?? 'geral'} />
         </div>
         <div className="panel-title">
-          <span className="eyebrow">{missionKindLabel(m)} · {chapter?.title}</span>
+          <span className="eyebrow">{missionKindLabel(m)} · {m.scheduledDate ? dayChip(m.scheduledDate) : chapter?.title}</span>
           <LazyInput id="panel-label" className="title-input" value={m.label} ariaLabel="Nome da missão" onCommit={(v) => v.trim() && saveMission({ ...m, label: v.trim() })} />
           <button className="topic-link" onClick={() => topic && ui.openTopic(topic.id)}>
             {topic?.name ?? 'Tema'} · {area.short}
@@ -254,6 +256,19 @@ function PanelBody({ m, onClose }: { m: Mission; onClose: () => void }) {
           </div>
         </section>
 
+        {topic?.r1 && themeByKey.get(topic.r1) && (() => {
+          const theme = themeByKey.get(topic.r1)!;
+          return (
+            <section className="r1-panel">
+              <div className="perf-head">
+                <h3 className="h-section">O que cai</h3>
+                <span className="muted small mono">{checkedOf(theme, topic).length}/{theme.it.length} · PSU {theme.p} · INEP {theme.i}</span>
+              </div>
+              <Checklist theme={theme} />
+            </section>
+          );
+        })()}
+
         {topic && st && (
           <section className="perf">
             <div className="perf-head">
@@ -319,7 +334,7 @@ function PanelBody({ m, onClose }: { m: Mission; onClose: () => void }) {
               </Field>
               <Field label="Tipo de missão">
                 <select id="tp-kind" value={m.kind} onChange={(e) => saveMission({ ...m, kind: e.target.value as Mission['kind'] })}>
-                  <option value="medway">Medway</option>
+                  <option value="medway">{m.plan === 'r1' ? 'Plano R1' : 'Medway'}</option>
                   <option value="internato">Missão especial do internato</option>
                 </select>
               </Field>
@@ -420,7 +435,7 @@ function SimMissionBody({ m, onClose }: { m: Mission; onClose: () => void }) {
         <button className="icon-btn panel-close" onClick={onClose} aria-label="Fechar painel"><Icon name="close" /></button>
         <div className="panel-art"><MissionArt m={m} area="geral" /></div>
         <div className="panel-title">
-          <span className="eyebrow">{missionKindLabel(m)} · {chapter?.title}</span>
+          <span className="eyebrow">{missionKindLabel(m)} · {m.scheduledDate ? dayChip(m.scheduledDate) : chapter?.title}</span>
           <LazyInput id="panel-label" className="title-input" value={m.label} ariaLabel="Nome da missão" onCommit={(v) => v.trim() && saveMission({ ...m, label: v.trim() })} />
         </div>
       </header>
@@ -430,7 +445,7 @@ function SimMissionBody({ m, onClose }: { m: Mission; onClose: () => void }) {
           <div>
             <strong>{done ? (corrigir ? 'Correção feita!' : 'Simulado feito!') : corrigir ? 'Corrigir o simulado' : 'Fazer o simulado'}</strong>
             <p className="muted small">
-              {sim
+              {m.plan === 'r1' && m.notes && !done ? `🔒 ${m.notes} ` : ''}{sim
                 ? corrigir ? (sim.correctionDoneAt ? 'A correção foi finalizada.' : 'Conclui sozinha quando você finalizar a correção.') : 'Ligado ao simulado registrado.'
                 : corrigir ? 'Ligue a um simulado para concluir sozinha ao finalizar a correção.' : 'Quando registrar o simulado, ligue aqui — ou só marque como feito.'}
             </p>
@@ -454,6 +469,80 @@ function SimMissionBody({ m, onClose }: { m: Mission; onClose: () => void }) {
           <button className="btn btn-secondary" onClick={() => { onClose(); ui.go('simulados'); }}>{corrigir ? 'Ir para a correção' : 'Ir para os simulados'}</button>
           <ConfirmButton className="btn btn-quiet" label={<><Icon name="trash" size={15} /> Excluir missão</>} question="Excluir esta missão da trilha?" confirmLabel="Excluir" onConfirm={() => { deleteMission(m.id); onClose(); }} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** revisão: vários temas numa missão. Cada tema marcado conta como revisão dele. */
+function RevMissionBody({ m, onClose }: { m: Mission; onClose: () => void }) {
+  const { data, saveMission, completeActivity, uncompleteActivity, deleteMission } = useStore();
+  const ui = useUI();
+  const rewards = useRewards();
+  const [form, setForm] = useState<string | null>(null);
+  const prog = missionProgress(m);
+  const chapter = data.chapters.find((c) => c.id === m.chapterId) ?? null;
+  const complete = (a: Activity, d?: Parameters<typeof completeActivity>[2]) => {
+    const r = completeActivity(m.id, a.id, d ?? { date: today(), minutes: null, questions: null, correct: null, errorTopics: [], notes: '' });
+    setForm(null);
+    const row = document.querySelector(`[data-act="${a.id}"]`);
+    if (row) burst(row, 'confete', 10);
+    if (r.missionCompleted || r.chapterCompleted) rewards.afterCompletion(r, m, chapter);
+    else play('check');
+  };
+  const withTopics = m.activities.some((a) => a.topicId);
+  return (
+    <div className="panel">
+      <header className="panel-head" style={{ background: 'var(--lilas)' }}>
+        <button className="icon-btn panel-close" onClick={onClose} aria-label="Fechar painel"><Icon name="close" /></button>
+        <div className="panel-art"><MissionArt m={m} area="geral" /></div>
+        <div className="panel-title">
+          <span className="eyebrow">{missionKindLabel(m)} · {m.scheduledDate ? dayChip(m.scheduledDate) : chapter?.title}</span>
+          <LazyInput id="panel-label" className="title-input" value={m.label} ariaLabel="Nome da missão" onCommit={(v) => v.trim() && saveMission({ ...m, label: v.trim() })} />
+        </div>
+      </header>
+      <div className="panel-body">
+        <section className="panel-summary">
+          <ProgressRing pct={prog.pct} size={64} stroke={7} color={prog.complete ? 'var(--salvia-esc)' : 'var(--rosa-medio)'}>
+            <span className="ring-num">{prog.done}/{prog.total}</span>
+          </ProgressRing>
+          <div className="summary-text">
+            <strong>{prog.complete ? 'Revisão concluída' : withTopics ? 'Toque no tema quando revisar' : 'Marque quando terminar'}</strong>
+            {withTopics && <span className="muted">Se quiser guardar os acertos, use “Registrar”.</span>}
+          </div>
+        </section>
+        <ul className="acts">
+          {m.activities.map((a) => {
+            const topic = a.topicId ? data.topics.find((t) => t.id === a.topicId) : null;
+            return (
+              <li key={a.id} data-act={a.id} className={`act ${a.done ? 'is-done' : ''}`}>
+                <div className="act-row">
+                  <button className="act-check" aria-label={a.done ? `Desmarcar ${a.label}` : `Concluir ${a.label}`} aria-pressed={a.done} onClick={() => { if (a.done) { uncompleteActivity(m.id, a.id); play('uncheck'); } else complete(a); }}>
+                    {a.done && <Icon name="check" size={18} />}
+                  </button>
+                  <span className="act-label">{a.label}</span>
+                  {a.plannedQuestions ? <span className="tag-toggle">{a.plannedQuestions} questões</span> : null}
+                </div>
+                {topic && (
+                  <div className="act-meta">
+                    {!a.done && <button className="mini mini-btn" onClick={() => setForm(form === a.id ? null : a.id)}><Icon name="questoes" size={14} /> Registrar</button>}
+                    <button className="mini mini-btn" onClick={() => ui.openTopic(topic.id)}>Ficha do tema</button>
+                    {a.done && <span className="mini done-on">feito {relDay(a.doneAt)}</span>}
+                  </div>
+                )}
+                {form === a.id && !a.done && (
+                  <div className="act-expand">
+                    <RegisterForm type="revisao" initial={a.plannedQuestions ? { questions: a.plannedQuestions } : undefined} showNotes onCancel={() => setForm(null)} onSubmit={(d) => complete(a, d)} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <footer className="panel-foot">
+          <span />
+          <ConfirmButton label={<><Icon name="trash" size={16} /> Excluir missão</>} question="Excluir? Os registros de estudo ficam." confirmLabel="Excluir" onConfirm={() => { deleteMission(m.id); onClose(); }} />
+        </footer>
       </div>
     </div>
   );

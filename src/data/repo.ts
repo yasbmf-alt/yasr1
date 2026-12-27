@@ -16,6 +16,10 @@ export interface Repo {
   subscribe(fn: Listener): () => void;
   put(col: Collection, doc: Doc): void;
   remove(col: Collection, id: string): void;
+  /** muitas gravações de uma vez, sem redesenhar a tela a cada uma */
+  putMany(docs: { col: Collection; doc: Doc }[]): void;
+  /** já leu os dados de verdade (e não só a cópia guardada no aparelho) */
+  synced?: boolean;
   replaceAll(data: DataSnapshot): Promise<void>;
   onError?: (msg: string) => void;
   onPending?: (n: number) => void; // quantas gravações ainda estão a caminho do banco
@@ -82,6 +86,9 @@ class DbRepo implements Repo {
   private listeners = new Set<Listener>();
   private unsubs: (() => void)[] = [];
 
+  synced = false;
+  private failed = false;
+
   constructor(private db: any) {}
 
   private view(): DataSnapshot {
@@ -102,6 +109,7 @@ class DbRepo implements Repo {
     this.onPending?.(this.pending.size);
     const snap = this.view();
     const ready = this.loaded.size === COLS.length;
+    this.synced = ready && !this.failed;
     this.listeners.forEach((l) => l(snap, ready));
   }
 
@@ -119,6 +127,7 @@ class DbRepo implements Repo {
           },
           (e: any) => {
             this.loaded.add(col);
+            this.failed = true;
             this.onError?.(e?.code === 'revoked' ? 'O acesso ao banco foi encerrado nesta janela. Recarregue a página.' : 'Não consegui ler seus dados agora. Recarregue a página.');
             this.emit();
           },
@@ -178,6 +187,16 @@ class DbRepo implements Repo {
     this.enqueue(path, () => this.db.doc(path).set(body));
   }
 
+  putMany(docs: { col: Collection; doc: Doc }[]) {
+    for (const { col, doc } of docs) {
+      const path = `${col}/${doc.id}`;
+      const body = JSON.parse(JSON.stringify(doc));
+      this.pending.set(path, body);
+      this.enqueue(path, () => this.db.doc(path).set(body));
+    }
+    this.emit();
+  }
+
   remove(col: Collection, id: string) {
     const path = `${col}/${id}`;
     this.pending.set(path, null);
@@ -197,6 +216,7 @@ class DbRepo implements Repo {
 // ── Navegador / memória ───────────────────────────────────────
 
 class LocalRepo implements Repo {
+  synced = true;
   onError?: (msg: string) => void;
   private cache = emptyCache();
   private listeners = new Set<Listener>();
@@ -236,6 +256,11 @@ class LocalRepo implements Repo {
 
   put(col: Collection, doc: Doc) {
     this.cache[col].set(doc.id, JSON.parse(JSON.stringify(doc)));
+    this.emit();
+  }
+
+  putMany(docs: { col: Collection; doc: Doc }[]) {
+    for (const { col, doc } of docs) this.cache[col].set(doc.id, JSON.parse(JSON.stringify(doc)));
     this.emit();
   }
 

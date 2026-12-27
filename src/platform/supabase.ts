@@ -70,6 +70,7 @@ type Outbox = Record<string, Doc | null>; // "col/id" → doc (null = apagar)
 
 export class CloudRepo implements Repo {
   mode: RepoMode = 'cloud';
+  synced = false; // vira true quando a leitura do banco dá certo
   onError?: (msg: string) => void;
   onPending?: (n: number) => void;
   private cache = emptyCache();
@@ -147,6 +148,7 @@ export class CloudRepo implements Repo {
       }
       this.cache = fresh;
       this.ready = true;
+      this.synced = true;
       this.writeJSON(`yasr1-cache-${this.uid}`, toSnapshot(fresh));
       this.emit();
       this.listen();
@@ -226,6 +228,13 @@ export class CloudRepo implements Repo {
 
   put(col: Collection, doc: Doc) {
     this.queue(`${col}/${doc.id}`, JSON.parse(JSON.stringify(doc)));
+  }
+
+  putMany(docs: { col: Collection; doc: Doc }[]) {
+    for (const { col, doc } of docs) this.outbox[`${col}/${doc.id}`] = JSON.parse(JSON.stringify(doc));
+    this.writeJSON(`yasr1-outbox-${this.uid}`, this.outbox);
+    this.emit();
+    void this.flush();
   }
 
   remove(col: Collection, id: string) {

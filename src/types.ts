@@ -63,7 +63,7 @@ export const REASONS: { id: ErrorReason; label: string; long: string }[] = [
 export const subtemaLabel = (s: Subtema | null | undefined) => SUBTEMAS.find((x) => x.id === s)?.label ?? 'Sem subtema';
 export const reasonLabel = (r: ErrorReason) => REASONS.find((x) => x.id === r)?.label ?? r;
 
-export type MissionKind = 'medway' | 'internato' | 'simulado';
+export type MissionKind = 'medway' | 'internato' | 'simulado' | 'revisao'; // revisao = vários temas numa missão só
 /** tema visual da missão do internato (muda o ícone e a cor da estação) */
 export type InternatoTheme = 'hospital' | 'psiquiatria' | 'emergencia' | 'simulacao' | 'ambulatorio' | 'clinica' | 'cirurgia' | 'go' | 'pediatria' | 'preventiva';
 
@@ -89,6 +89,7 @@ export interface Activity {
   doneAt: string | null; // YYYY-MM-DD
   sessionId: string | null; // registro criado ao concluir (evita duplicar)
   scheduledDate: string | null;
+  topicId?: string | null; // só quando a atividade é de outro tema que não o da missão (revisões)
 }
 
 export interface Mission {
@@ -105,6 +106,7 @@ export interface Mission {
   theme?: InternatoTheme; // só missões do internato
   simTask?: 'fazer' | 'corrigir'; // só missões de simulado
   simuladoId?: string | null; // simulado ligado (opcional): conclui sozinha quando ele é feito/corrigido
+  plan?: 'r1'; // veio do Plano 2027 (aba R1)
 }
 
 export interface Topic {
@@ -116,6 +118,8 @@ export interface Topic {
   nextReviewOverride: string | null;
   coverAssetId: string | null;
   createdAt: string;
+  r1?: string; // tema correspondente no Plano 2027 (aba R1)
+  checks?: string[]; // itens do checklist "o que cai" já marcados
   map?: ConceptMap; // mapa conceitual único do tema (compartilhado por todos os simulados)
 }
 
@@ -235,6 +239,7 @@ export interface Settings {
   flashNewPerDay?: number; // (antigo) meta de novos por dia
   flashGoal?: number; // meta diária de cartões respondidos (só incentivo, nunca limite)
   todos?: TodoItem[]; // post-it de tarefinhas da página inicial
+  r1Plan?: string; // versão do Plano 2027 já montada na trilha
   examRuns?: ExamRun[]; // modo prova (maratonas de estudo em semana de prova)
 }
 
@@ -520,7 +525,7 @@ export const AREAS: { id: Area; label: string; short: string; color: string; ink
 export const areaOf = (id: Area) => AREAS.find((a) => a.id === id) ?? AREAS[5];
 
 export const ACTIVITY_TYPES: { id: ActivityType; label: string }[] = [
-  { id: 'videoaula', label: 'Videoaula' },
+  { id: 'videoaula', label: 'Teoria' },
   { id: 'questoes', label: 'Questões' },
   { id: 'revisao', label: 'Revisão' },
   { id: 'flashcards', label: 'Flashcards' },

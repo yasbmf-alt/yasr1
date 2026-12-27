@@ -44,6 +44,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
     </>
   ),
+  r1: (
+    <>
+      <path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.2 4.8 3.4 5M17 6h3c0 3-1.2 4.8-3.4 5" />
+      <path d="M12 14v3.5M8.5 20.5h7M10 17.500h4" />
+    </>
+  ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
@@ -133,7 +139,7 @@ const PATHS: Record<string, React.ReactNode> = {
 };
 
 export const ACTIVITY_ICON: Record<string, string> = {
-  videoaula: 'video',
+  videoaula: 'leitura',
   questoes: 'questoes',
   revisao: 'revisao',
   flashcards: 'flashcards',

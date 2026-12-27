@@ -1,7 +1,7 @@
 import type { YlDoc } from '../yasland/types';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveAssetUrl } from '../platform/platform';
-import type { ErrorGroup, Activity, AgendaEvent, Chapter, DataSnapshot, Deck, ErrNote, Flashcard, Letter, Macete, Mission, Note, Session, Settings, Simulado, Topic, Voucher } from '../types';
+import type { Collection, ErrorGroup, Activity, AgendaEvent, Chapter, DataSnapshot, Deck, ErrNote, Flashcard, Letter, Macete, Mission, Note, Session, Settings, Simulado, Topic, Voucher } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import { createRepo, type Repo, type RepoMode } from './repo';
 import { makeDemo } from './demo';
@@ -32,6 +32,7 @@ export interface CompletionResult {
 interface Store {
   data: DataSnapshot;
   ready: boolean;
+  synced: boolean; // dados lidos do banco de verdade, não só da cópia do aparelho
   mode: RepoMode | 'loading';
   error: string | null;
   saving: boolean;
@@ -49,6 +50,7 @@ interface Store {
   saveSettings(p: Partial<Settings>): void;
   saveYl(d: YlDoc): void;
   deleteYl(id: string): void;
+  saveMany(docs: { col: Collection; doc: { id: string } & Record<string, unknown> }[]): void;
   replaceAll(d: DataSnapshot): Promise<void>;
   saveNote(n: Note): void;
   deleteNote(id: string): void;
@@ -82,6 +84,7 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<DataSnapshot>(EMPTY);
   const [ready, setReady] = useState(false);
+  const [synced, setSynced] = useState(false);
   const [mode, setMode] = useState<Store['mode']>('loading');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -101,6 +104,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         latest.current = snap;
         setData(snap);
         if (rd) setReady(true);
+        if (r.synced) setSynced(true);
       });
     });
     return () => {
@@ -140,6 +144,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return {
       data,
       ready,
+      synced,
       mode,
       error,
       saving,
@@ -171,13 +176,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const wasComplete = missionProgress(m).complete;
         const ch = cur().chapters.find((c) => c.id === m.chapterId);
         const chWas = ch ? chapterProgress(ch, cur().missions).complete : false;
-        res.firstBook = !cur().sessions.some((s) => s.topicId === m.topicId);
+        const topicId = act.topicId || m.topicId; // revisões: cada atividade é de um tema
+        res.firstBook = !!topicId && m.kind !== 'revisao' && !cur().sessions.some((s) => s.topicId === topicId);
 
-        const sessionId = act.sessionId ?? uid();
+        // sem tema (ex.: "refazer os erros"): só marca, não vira registro de estudo
+        const sessionId = topicId ? act.sessionId ?? uid() : null;
         const session: Session = {
-          id: sessionId,
+          id: sessionId ?? '',
           date: draft.date || today(),
-          topicId: m.topicId,
+          topicId,
           missionId: m.id,
           activityId: act.id,
           type: act.type,
@@ -198,7 +205,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           a.id === act.id ? { ...a, done: true, doneAt: session.date, sessionId } : a,
         );
         const nm: Mission = { ...m, activities: nextActs };
-        put('sessions', session);
+        if (sessionId) put('sessions', session);
         put('missions', nm);
         res.missionCompleted = !wasComplete && missionProgress(nm).complete;
         if (ch && !chWas) {
@@ -251,6 +258,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveSettings: (p) => put('meta', { ...cur().settings, ...p, id: 'settings' }),
       saveYl: (d) => put('meta', d as unknown as { id: string }),
       deleteYl: (id) => remove('meta', id),
+      saveMany: (docs) => repo.current?.putMany(docs),
       replaceAll: async (d) => {
         await repo.current?.replaceAll(d);
       },
@@ -280,7 +288,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteVoucher: (id) => remove('vouchers', id),
       snapshot: () => latest.current,
     };
-  }, [data, ready, mode, error, saving, put, remove]);
+  }, [data, ready, synced, mode, error, saving, put, remove]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

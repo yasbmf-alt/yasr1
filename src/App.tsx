@@ -24,9 +24,13 @@ import { Revisoes } from './pages/Revisoes';
 import { Biblioteca } from './pages/Biblioteca';
 import { setDemo } from './data/repo';
 import { useActiveEvents } from './components/EventDecor';
+import { PlanInstaller } from './r1/PlanInstaller';
+
+const R1 = React.lazy(() => import('./r1/R1Page'));
 
 const NAV: { id: Page; label: string; icon: string }[] = [
   { id: 'trilha', label: 'Minha Trilha', icon: 'trilha' },
+  { id: 'r1', label: 'R1', icon: 'r1' },
   { id: 'quarto', label: 'Meu quarto', icon: 'room' },
   { id: 'biblioteca', label: 'Biblioteca', icon: 'biblioteca' },
   { id: 'evolucao', label: 'Jardim', icon: 'evolucao' },
@@ -171,6 +175,7 @@ function Main() {
                 transition={{ duration: 0.22 }}
               >
                 {page === 'trilha' && <Trilha />}
+                {page === 'r1' && <React.Suspense fallback={<div className="loading"><span className="loading-dot" /><span className="loading-dot" /><span className="loading-dot" /></div>}><R1 /></React.Suspense>}
                 {page === 'evolucao' && <Evolucao />}
                 {page === 'biblioteca' && <Biblioteca />}
                 {page === 'agenda' && <Agenda />}
@@ -189,6 +194,7 @@ function Main() {
       </div>
       <TopicSheet />
       <RewardWatcher />
+      <PlanInstaller />
       <EventWatcher />
       <BackupReminder />
       <PreviewBar />

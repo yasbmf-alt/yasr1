@@ -12,6 +12,7 @@ import { internatoTheme } from '../logic/missionTheme';
 import { MissionPanel } from './MissionPanel';
 import { ChapterEditor, NewMission } from './TrilhaForms';
 import { areaOf, type Chapter, type Mission, type Note, type NoteColor } from '../types';
+import { dayChip } from '../r1/plano';
 import { chapterMissions, chapterProgress, currentChapter, missionProgress } from '../logic/progress';
 import { diffDays, fmtRange, today, uid } from '../logic/dates';
 import { CONTEXT_LINES, greeting, motivational, pickRare } from '../logic/messages';
@@ -230,8 +231,15 @@ function MascotArt({ mood }: { mood: MascotMood }) {
 function ChapterTabs({ chapters, active, onPick, onNew }: { chapters: Chapter[]; active: string | null; onPick: (id: string) => void; onNew: () => void }) {
   const { data } = useStore();
   const t = today();
+  // com muitas semanas, a aba aberta já aparece no campo de visão
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const tab = el?.querySelector<HTMLElement>('.ch-tab.is-active');
+    if (el && tab) el.scrollTo({ left: tab.offsetLeft - el.offsetLeft - (el.clientWidth - tab.clientWidth) / 2, behavior: 'smooth' });
+  }, [active, chapters.length]);
   return (
-    <div className="ch-tabs" role="tablist" aria-label="Capítulos">
+    <div className="ch-tabs" ref={box} role="tablist" aria-label="Capítulos">
       {chapters.map((c) => {
         const special = c.kind === 'prova';
         const p0 = chapterProgress(c, data.missions);
@@ -585,10 +593,11 @@ function Station({ m, x, y, current, index, onOpen }: { m: Mission; x: number; y
   const p = missionProgress(m);
   const internato = m.kind === 'internato';
   const simu = m.kind === 'simulado';
-  const special = internato || simu;
+  const rev = m.kind === 'revisao';
+  const special = internato || simu || rev;
   const area = areaOf(topic?.area ?? 'geral');
   const th = internatoTheme(m.theme);
-  const ring = simu ? 'var(--lilas)' : internato ? th.color : area.color;
+  const ring = simu || rev ? 'var(--lilas)' : internato ? th.color : area.color;
   return (
     <motion.div
       className={`station ${special ? 'station-special' : ''} ${simu ? 'station-sim' : ''} ${p.complete ? 'is-done' : ''} ${current ? 'is-current' : ''}`}
@@ -611,7 +620,7 @@ function Station({ m, x, y, current, index, onOpen }: { m: Mission; x: number; y
         whileHover={{ scale: 1.07, y: -3, rotate: index % 2 ? 2 : -2 }}
         whileTap={{ scale: 0.94, y: 2 }}
         style={{ ['--area' as string]: ring }}
-        aria-label={`${m.label}. ${p.done} de ${p.total} atividades.${internato ? ` Missão do internato (${th.label}).` : simu ? ' Missão de simulado.' : ''}`}
+        aria-label={`${m.label}. ${p.done} de ${p.total} atividades.${internato ? ` Missão do internato (${th.label}).` : simu ? ' Missão de simulado.' : rev ? ' Missão de revisão.' : ''}`}
       >
         <ProgressRing pct={p.pct} size={special ? 124 : 112} stroke={8} color={p.complete ? 'var(--salvia-esc)' : 'var(--rosa-medio)'} track="rgba(255,255,255,.8)">
           <span className="station-face">
@@ -625,9 +634,11 @@ function Station({ m, x, y, current, index, onOpen }: { m: Mission; x: number; y
         )}
         {internato && <span className="station-ribbon"><Icon name="star" size={12} /> {th.id === 'hospital' ? 'Internato' : th.label}</span>}
         {simu && <span className="station-ribbon station-ribbon-sim">{m.simTask === 'corrigir' ? '🔍 Correção' : '📝 Simulado'}</span>}
+        {rev && <span className="station-ribbon station-ribbon-sim">🔁 Revisão</span>}
       </motion.button>
       <div className="station-label">
         <span className="station-name">{m.label}</span>
+        {m.scheduledDate && <span className="station-day">{dayChip(m.scheduledDate)}</span>}
       </div>
     </motion.div>
   );

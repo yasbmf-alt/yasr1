@@ -10,7 +10,7 @@ import { EventCard } from './EventDecor';
 
 // ── Contexto de interface: celebrações, bolhas e navegação ────
 
-export type Page = 'trilha' | 'quarto' | 'biblioteca' | 'agenda' | 'evolucao' | 'revisoes' | 'painel' | 'simulados' | 'flashcards' | 'quest' | 'config';
+export type Page = 'trilha' | 'r1' | 'quarto' | 'biblioteca' | 'agenda' | 'evolucao' | 'revisoes' | 'painel' | 'simulados' | 'flashcards' | 'quest' | 'config';
 
 interface Celebration {
   kind: 'mission' | 'chapter';
@@ -59,7 +59,7 @@ export const useUI = () => {
   return u;
 };
 
-const PAGES: Page[] = ['trilha', 'quarto', 'biblioteca', 'agenda', 'evolucao', 'revisoes', 'painel', 'simulados', 'flashcards', 'quest', 'config'];
+const PAGES: Page[] = ['trilha', 'r1', 'quarto', 'biblioteca', 'agenda', 'evolucao', 'revisoes', 'painel', 'simulados', 'flashcards', 'quest', 'config'];
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '') as Page;
   return PAGES.includes(h) ? h : 'trilha';
