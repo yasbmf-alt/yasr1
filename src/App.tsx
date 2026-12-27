@@ -25,29 +25,24 @@ import { setDemo } from './data/repo';
 import { useActiveEvents } from './components/EventDecor';
 import { PlanInstaller } from './r1/PlanInstaller';
 
-import R1 from './r1/R1Page';
-import { Hoje } from './pages/Hoje';
+const R1 = React.lazy(() => import('./r1/R1Page'));
 
-// 5 abas; cada uma junta páginas parecidas em subabas
-const SECTIONS: { id: string; label: string; icon: string; pages: [Page, string][] }[] = [
-  { id: 'hoje', label: 'Hoje', icon: 'sparkle', pages: [['hoje', 'Hoje']] },
-  { id: 'plano', label: 'Plano', icon: 'trilha', pages: [['r1', 'Jornada R1'], ['trilha', 'Trilha'], ['agenda', 'Agenda']] },
-  { id: 'biblioteca', label: 'Biblioteca', icon: 'biblioteca', pages: [['biblioteca', 'Temas'], ['flashcards', 'Flashcards'], ['revisoes', 'Revisões']] },
-  { id: 'simulados', label: 'Simulados', icon: 'simulados', pages: [['simulados', 'Simulados']] },
-  { id: 'eu', label: 'Eu', icon: 'heart', pages: [['quarto', 'Quarto'], ['evolucao', 'Jardim'], ['painel', 'Números'], ['config', 'Ajustes']] },
+const NAV: { id: Page; label: string; icon: string }[] = [
+  { id: 'trilha', label: 'Minha Trilha', icon: 'trilha' },
+  { id: 'r1', label: 'R1', icon: 'r1' },
+  { id: 'quarto', label: 'Meu quarto', icon: 'room' },
+  { id: 'biblioteca', label: 'Biblioteca', icon: 'biblioteca' },
+  { id: 'evolucao', label: 'Jardim', icon: 'evolucao' },
+  { id: 'revisoes', label: 'Revisões', icon: 'revisao' },
+  { id: 'agenda', label: 'Agenda', icon: 'agenda' },
+  { id: 'painel', label: 'Painel', icon: 'chart' },
+  { id: 'simulados', label: 'Simulados', icon: 'simulados' },
+  { id: 'flashcards', label: 'Flashcards', icon: 'flashcards' },
+  { id: 'config', label: 'Configurações', icon: 'config' },
 ];
-const sectionOf = (p: Page) => SECTIONS.find((x) => x.pages.some(([id]) => id === p)) ?? SECTIONS[0];
-const LAST_KEY = 'yasr1-last-sub';
-const lastSub = (id: string): Page | null => {
-  try { return (JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}') as Record<string, Page>)[id] ?? null; } catch { return null; }
-};
-const keepSub = (id: string, p: Page) => {
-  try { localStorage.setItem(LAST_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}'), [id]: p })); } catch { /* ok */ }
-};
 
 function Sidebar() {
   const { page, go } = useUI();
-  const cur = sectionOf(page);
   return (
     <nav className="sidebar" aria-label="Navegação principal">
       <div className="logo" aria-label="Yas R1">
@@ -60,44 +55,18 @@ function Sidebar() {
           <i className="logo-r1-spark s2">✦</i>
         </span>
       </div>
-      <ul className="nav nav-5">
-        {SECTIONS.map((n) => {
-          const on = cur.id === n.id;
-          return (
-            <li key={n.id}>
-              <button
-                className={`nav-item ${on ? 'is-active' : ''}`}
-                onClick={() => go(on ? n.pages[0][0] : lastSub(n.id) ?? n.pages[0][0])}
-                aria-label={n.label}
-                title={n.label}
-                aria-current={on ? 'page' : undefined}
-              >
-                {on && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-                <Icon name={n.icon} size={20} />
-                <span className="nav-label">{n.label}</span>
-              </button>
-            </li>
-          );
-        })}
+      <ul className="nav">
+        {NAV.map((n) => (
+          <li key={n.id} className={n.id === 'config' ? 'nav-last' : undefined}>
+            <button className={`nav-item ${page === n.id ? 'is-active' : ''}`} onClick={() => go(n.id)} aria-label={n.label} title={n.label} aria-current={page === n.id ? 'page' : undefined}>
+              {page === n.id && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+              <Icon name={n.icon} size={20} />
+              <span className="nav-label">{n.label}</span>
+            </button>
+          </li>
+        ))}
       </ul>
     </nav>
-  );
-}
-
-function SubTabs() {
-  const { page, go } = useUI();
-  const sec = sectionOf(page);
-  React.useEffect(() => keepSub(sec.id, page), [sec.id, page]);
-  if (sec.pages.length < 2) return null;
-  return (
-    <div className="subtabs" role="tablist" aria-label={sec.label}>
-      {sec.pages.map(([id, label]) => (
-        <button key={id} role="tab" aria-selected={page === id} className={page === id ? 'is-on' : ''} onClick={() => go(id)}>
-          {page === id && <motion.span layoutId="sub-pill" className="subtab-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-          <span>{label}</span>
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -195,8 +164,6 @@ function Main() {
               <span className="sr-only">Carregando seus estudos</span>
             </div>
           ) : (
-            <>
-            <SubTabs />
             <AnimatePresence mode="wait">
               <motion.div
                 key={page}
@@ -206,8 +173,7 @@ function Main() {
                 transition={{ duration: 0.22 }}
               >
                 {page === 'trilha' && <Trilha />}
-                {page === 'hoje' && <Hoje />}
-                {page === 'r1' && <R1 />}
+                {page === 'r1' && <React.Suspense fallback={<div className="loading"><span className="loading-dot" /><span className="loading-dot" /><span className="loading-dot" /></div>}><R1 /></React.Suspense>}
                 {page === 'evolucao' && <Evolucao />}
                 {page === 'biblioteca' && <Biblioteca />}
                 {page === 'agenda' && <Agenda />}
@@ -219,10 +185,9 @@ function Main() {
                 {page === 'config' && <Configuracoes />}
               </motion.div>
             </AnimatePresence>
-            </>
           )}
         </main>
-        {page === 'hoje' && ready && mode !== 'loading' && <TodoNote />}
+        {page === 'trilha' && ready && mode !== 'loading' && <TodoNote />}
       </div>
       <TopicSheet />
       <RewardWatcher />

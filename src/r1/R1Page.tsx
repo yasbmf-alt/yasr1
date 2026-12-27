@@ -509,18 +509,3 @@ function PlanSettings() {
   );
 }
 
-/** a carta do dia, com a ficha e os cadernos, para usar na página Hoje */
-export function HojeCard() {
-  const { data } = useStore();
-  const rows = useMemo(() => planRows(data), [data]);
-  const byKey = useMemo(() => new Map(rows.map((r) => [r.t.k, r])), [rows]);
-  const [sheet, setSheet] = useState<string | null>(null);
-  const [caderno, setCaderno] = useState<string | null>(null);
-  return (
-    <>
-      <TodayCard byKey={byKey} onOpen={setSheet} onCaderno={setCaderno} />
-      <ThemeSheet k={sheet} row={sheet ? byKey.get(sheet) : undefined} onClose={() => setSheet(null)} onCaderno={(k) => { setSheet(null); setCaderno(k); }} />
-      <Caderno k={caderno} onClose={() => setCaderno(null)} />
-    </>
-  );
-}

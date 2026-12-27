@@ -244,8 +244,6 @@ export interface Settings {
   todos?: TodoItem[]; // post-it de tarefinhas da página inicial
   r1Plan?: string; // versão do Plano 2027 já montada na trilha
   examRuns?: ExamRun[]; // modo prova (maratonas de estudo em semana de prova)
-  dailyQuestions?: number; // meta de questões por dia (padrão 60)
-  errDone?: Record<string, string>; // rodadas de "refazer erros" já feitas (chave → dia)
   arquivos?: { ano: string; at: string; assetId?: string; counts: Record<string, number> }[]; // viradas de ano guardadas
 }
 
