@@ -247,6 +247,7 @@ export interface Settings {
   arquivos?: { ano: string; at: string; assetId?: string; counts: Record<string, number> }[]; // viradas de ano guardadas
   trilhaView?: 'planner' | 'trilha' | 'cards'; // como ver a Minha Trilha
   plannerView?: 'dia' | 'semana' | 'mes'; // aba do caderno
+  plannerCover?: 'folha' | 'rosa' | 'vichy' | 'coracoes'; // capa do caderno
   dayMarks?: Record<string, DayMark>; // YYYY-MM-DD → marcações do dia no caderno
   weekNotes?: Record<string, string>; // segunda-feira → prioridades da semana (uma por linha)
 }

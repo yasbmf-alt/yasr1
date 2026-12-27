@@ -3,14 +3,17 @@ import { addDays, fromKey } from './dates';
 
 export const EVENT_TYPES: { id: EventType; label: string; color: string; ink: string }[] = [
   { id: 'estudo', label: 'Bloco de estudo', color: '#E9D8FF', ink: '#5a3d99' },
-  { id: 'missao', label: 'Missão Medway', color: '#F8C9F1', ink: '#8a2763' },
-  { id: 'internato', label: 'Missão do internato', color: '#FFAEB1', ink: '#8f2c36' },
+  { id: 'missao', label: 'Missão Medway', color: '#FFD0D1', ink: '#8f2c36' },
+  { id: 'internato', label: 'Missão do internato', color: '#F8C9F1', ink: '#8a2763' },
   { id: 'plantao', label: 'Plantão', color: '#CFE4FF', ink: '#23406f' },
-  { id: 'fixa', label: 'Atividade fixa', color: '#D9EE76', ink: '#4b5c0e' },
+  { id: 'fixa', label: 'Atividade fixa', color: '#EEF6C8', ink: '#4b5c0e' },
   { id: 'pessoal', label: 'Compromisso pessoal', color: '#FFF3B0', ink: '#735511' },
   { id: 'simulado', label: 'Simulado', color: '#CFE8C9', ink: '#3f6b32' },
 ];
 export const eventType = (t: EventType) => EVENT_TYPES.find((x) => x.id === t) ?? EVENT_TYPES[0];
+/** cor de um compromisso: internato é sempre rosa, mesmo marcado como atividade fixa */
+export const eventLook = (ev: Pick<AgendaEvent, 'type' | 'title'>) =>
+  /internato/i.test(ev.title) ? EVENT_TYPES.find((x) => x.id === 'internato')! : eventType(ev.type);
 
 export const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);

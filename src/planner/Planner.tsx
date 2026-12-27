@@ -12,7 +12,7 @@ import { PlanIcon } from '../r1/PlanIcon';
 import { Caderno } from '../r1/R1Page';
 import { isRare } from '../r1/R1Page';
 import { checkedOf, topicOfTheme } from '../r1/plano';
-import { duration, eventTitle, eventType, occurrences, toMin } from '../logic/agenda';
+import { duration, eventLook, eventTitle, occurrences, toMin } from '../logic/agenda';
 import { addDays, diffDays, fmtRange, fromKey, MESES_LONGOS, today, toKey, uid, weekStart } from '../logic/dates';
 import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
@@ -288,16 +288,23 @@ export function Notebook({ onOpen, agenda }: { onOpen: (id: string) => void; age
   const editEvent = (id: string, date: string) => { setOcc(date); setEditing({ id, date }); };
   const pageKey = view === 'semana' ? weekStart(cursor) : view === 'dia' ? cursor : cursor.slice(0, 7);
   const tabs: [View, string][] = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']];
+  const cover = data.settings.plannerCover ?? 'rosa';
+  const nextCover = () => {
+    const all = ['rosa', 'vichy', 'coracoes', 'folha'] as const;
+    const nx = all[(all.indexOf(cover) + 1) % all.length];
+    play('flip');
+    saveSettings({ plannerCover: nx });
+  };
   return (
-    <div className={`nb ${agenda ? 'nb-agenda' : ''}`}>
+    <div className={`nb nb-${cover} ${agenda ? 'nb-agenda' : ''}`}>
       <div className="nb-tabs" role="tablist" aria-label="Ver o caderno por">
         {tabs.map(([v, l]) => (
           <button key={v} role="tab" aria-selected={view === v} className={`nb-tab t-${v} ${view === v ? 'is-on' : ''}`} onClick={() => setView(v)}>{l}</button>
         ))}
+        <button className="nb-tab t-capa" onClick={nextCover} aria-label="Trocar a capa do caderno" title="Trocar a capa">🎨</button>
       </div>
       <div className="nb-cover">
         <div className="nb-spiral" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
-        <span className="nb-band" aria-hidden="true" />
         <div className="nb-page-wrap">
           <AnimatePresence mode="wait" initial={false} custom={dir}>
             <motion.div
@@ -359,7 +366,6 @@ function WeekPage({ cursor, onShift, onToday, onOpen, onNewEvent, onEditEvent, o
   return (
     <>
       <PageHead title={fmtRange(days[0], days[6])} sub={`${themes} ${themes === 1 ? 'tema' : 'temas'} · ${comps} ${comps === 1 ? 'compromisso' : 'compromissos'}`} onShift={onShift} onToday={onToday} isNow={days.includes(t)} />
-      <WeekClip monday={days[0]} />
       <div className="nb-days">
         {infos.map((info) => (
           <DayBlock
@@ -382,44 +388,13 @@ function WeekPage({ cursor, onShift, onToday, onOpen, onNewEvent, onEditEvent, o
   );
 }
 
-function WeekClip({ monday }: { monday: string }) {
-  const { data, snapshot, saveSettings } = useStore();
-  const text = data.settings.weekNotes?.[monday] ?? '';
-  const [edit, setEdit] = useState(false);
-  const [v, setV] = useState(text);
-  useEffect(() => setV(text), [text]);
-  const save = () => {
-    setEdit(false);
-    const all = { ...(snapshot().settings.weekNotes ?? {}) };
-    if (v.trim()) all[monday] = v.trim(); else delete all[monday];
-    saveSettings({ weekNotes: all });
-  };
-  const lines = text.split('\n').filter(Boolean);
-  return (
-    <div className="nb-clip">
-      <svg className="nb-clip-art" viewBox="0 0 24 60" aria-hidden="true"><path d="M8 52V12a5 5 0 0 1 10 0v36a8 8 0 0 1-16 0V16" fill="none" strokeWidth="3" strokeLinecap="round" /></svg>
-      <h4>prioridades da semana</h4>
-      {edit ? (
-        <textarea value={v} onChange={(e) => setV(e.target.value)} onBlur={save} autoFocus rows={3} placeholder={'uma por linha\nex.: fechar GO básica'} />
-      ) : lines.length ? (
-        <ul onClick={() => setEdit(true)}>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-      ) : (
-        <button className="nb-clip-empty" onClick={() => setEdit(true)}>+ escrever as prioridades</button>
-      )}
-    </div>
-  );
-}
-
 function DayBlock({ info, dropping, onOpen, onNewEvent, onEditEvent, onTitle, drag }: PageProps & {
   info: DayInfo; dropping: boolean; onTitle: () => void;
   drag: { over: (d: string | null) => void; drop: (m: Mission, to: string | null) => void };
 }) {
-  const { snapshot } = useStore();
   const t = today();
   const isToday = info.date === t;
   const [menu, setMenu] = useState(false);
-  const move = useMove();
-  const pending = info.missions.find((m) => m.kind === 'medway' && !missionProgress(m).complete);
   const dn = fromKey(info.date).getDate();
   return (
     <div className={`nb-day ${isToday ? 'is-today' : ''} ${info.corrido ? 'is-corrido' : ''} ${info.revisao ? 'is-revisao' : ''} ${dropping ? 'is-drop' : ''}`} data-day={info.date}>
@@ -431,12 +406,7 @@ function DayBlock({ info, dropping, onOpen, onNewEvent, onEditEvent, onTitle, dr
         <button className="nb-plus" onClick={() => setMenu(true)} aria-label={`Adicionar no dia ${dn}`}>+</button>
       </div>
       {info.mark.note && <p className="nb-recado">{info.mark.note}</p>}
-      {info.corrido && (
-        <div className="nb-corrido">
-          <span>dia corrido{info.busyMin ? ` · ${fmtHM(info.busyMin)} de compromissos` : ''}</span>
-          {pending && <button onClick={() => move(pending, nextFreeDay(snapshot(), info.date))}>passar o tema →</button>}
-        </div>
-      )}
+      {info.corrido && <CorridoTag min={info.busyMin} />}
       {info.missions.map((m) => (
         <ThemeCard key={m.id} m={m} time={info.missionTime.get(m.id)} isToday={isToday} onOpen={() => onOpen(m.id)} drag={drag} />
       ))}
@@ -448,9 +418,19 @@ function DayBlock({ info, dropping, onOpen, onNewEvent, onEditEvent, onTitle, dr
   );
 }
 
+function CorridoTag({ min }: { min: number }) {
+  return (
+    <span className="nb-corrido">
+      <i aria-hidden="true">🏃‍♀️</i>
+      <b>dia corrido</b>
+      {min > 0 && <small>{fmtHM(min)} de compromissos</small>}
+    </span>
+  );
+}
+
 function EventChip({ o, onClick }: { o: { ev: import('../types').AgendaEvent; date: string }; onClick: () => void }) {
   const { data } = useStore();
-  const ty = eventType(o.ev.type);
+  const ty = eventLook(o.ev);
   return (
     <button className="nb-ev" style={{ ['--c' as string]: ty.color, ['--k' as string]: ty.ink }} onClick={onClick}>
       <span>{o.ev.start}</span>{eventTitle(o.ev, data) || ty.label}
@@ -617,7 +597,6 @@ function DayPage({ day, onShift, onToday, onOpen, onNewEvent, onEditEvent }: Pag
     el.scrollTop = Math.max(0, ((at / 60) - H0) * PX);
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const y = (hhmm: string) => ((toMin(hhmm) / 60) - H0) * PX;
-  const move = useMove();
   return (
     <>
       <PageHead
@@ -631,12 +610,7 @@ function DayPage({ day, onShift, onToday, onOpen, onNewEvent, onEditEvent }: Pag
           {loose.map((m) => <ThemeCard key={m.id} m={m} isToday={day === t} onOpen={() => onOpen(m.id)} />)}
         </div>
       )}
-      {info.corrido && loose.some((m) => m.kind === 'medway' && !missionProgress(m).complete) && (
-        <div className="nb-corrido">
-          <span>dia corrido · {fmtHM(info.busyMin)} de compromissos</span>
-          <button onClick={() => { const m = loose.find((x) => x.kind === 'medway' && !missionProgress(x).complete)!; move(m, nextFreeDay(data, day)); }}>passar o tema →</button>
-        </div>
-      )}
+      {info.corrido && <CorridoTag min={info.busyMin} />}
       <div className="nb-tl" ref={scroller}>
         <div className="nb-tl-in" style={{ height: (H1 - H0) * PX }}>
           {Array.from({ length: H1 - H0 }, (_, i) => (
@@ -645,7 +619,7 @@ function DayPage({ day, onShift, onToday, onOpen, onNewEvent, onEditEvent }: Pag
             </button>
           ))}
           {info.events.map((o) => {
-            const ty = eventType(o.ev.type);
+            const ty = eventLook(o.ev);
             const top = Math.max(0, y(o.ev.start));
             const h = Math.max(26, (duration(o.ev) / 60) * PX - 3);
             return (

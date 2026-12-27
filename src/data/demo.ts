@@ -127,7 +127,7 @@ export function makeDemo(): DataSnapshot {
   });
   const ws = weekStart(t);
   const events: AgendaEvent[] = [
-    ev('de1', 'fixa', 'Internato (exemplo)', ws, '07:00', '12:00', { recurrence: { weekdays: [1, 2, 3, 4, 5], until: null } }),
+    ev('de1', 'internato', 'Internato (exemplo)', ws, '07:00', '12:00', { recurrence: { weekdays: [1, 2, 3, 4, 5], until: null } }),
     ev('de2', 'plantao', 'Plantão PS (exemplo)', addDays(ws, 5), '19:00', '07:00'),
     ev('de3', 'missao', '', addDays(ws, 1), '14:00', '16:00', { missionId: 'dm6' }),
     ev('de4', 'estudo', 'Questões de revisão', addDays(ws, 2), '14:00', '15:30'),
