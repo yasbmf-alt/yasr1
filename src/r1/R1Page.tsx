@@ -1,82 +1,343 @@
-// Aba R1: o Plano 2027 vivo. Ranking do que mais cai, checklist por área e o
-// plano semanal, com as porcentagens calculadas do que já foi feito.
+// Aba R1: o Plano 2027 como jornada. Carta do dia, próximo chefão (prova), mapa do
+// ano, álbum de figurinhas dos 140 temas, territórios por área e medalhas.
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useStore } from '../data/store';
-import { ConfirmButton, ProgressRing, useUI } from '../components/ui';
+import { ConfirmButton, Modal, useUI } from '../components/ui';
 import { Icon } from '../components/Icon';
 import type { Area } from '../types';
-import { addDays, fmtRange, today } from '../logic/dates';
+import { addDays, diffDays, fmtRange, today } from '../logic/dates';
 import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
 import { Checklist } from './Checklist';
 import { PlanIcon } from './PlanIcon';
+import { BookPdfs } from '../components/BookPdfs';
 import {
-  buildPlan, dayChip, PHASES, planRows, planSummary, planToRemove, PLAN_VERSION, R1_AREAS, SPECIALTIES, specOf, themeDate, TOTAL_INEP, TOTAL_PSU,
-  topicOfTheme, type ThemeRow,
+  buildPlan, dayChip, DAYS, newTopic, PHASES, planRows, planSummary, planToRemove, PLAN_VERSION, PROVAS, R1_AREAS, SPECIALTIES, specOf, themeByKey, themeDate, TOTAL_INEP, TOTAL_PSU,
+  topicOfTheme, type PlanTheme, type ThemeRow,
 } from './plano';
 
-type Tab = 'ranking' | 'temas' | 'semanas';
-const KEY = 'yasr1-r1-tab';
-const readTab = (): Tab => {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === 'temas' || v === 'semanas' ? v : 'ranking';
-  } catch {
-    return 'ranking';
-  }
-};
 const pc = (n: number) => `${Math.round(n * 100)}%`;
 const share = (n: number, total: number) => `${((n / total) * 100).toFixed(1).replace('.', ',')}%`;
-const areaInfo = (a: Area) => R1_AREAS.find((x) => x.id === a) ?? R1_AREAS[0];
+
+// figurinha rara: os temas que mais caem (os ~20% do topo no PSU)
+const RARE_MIN = [...themeByKey.values()].map((t) => t.p).sort((a, b) => b - a)[Math.floor(themeByKey.size * 0.2)] ?? 99;
+const isRare = (t: PlanTheme) => t.p >= RARE_MIN && t.p > 0;
+// pontos: 10 por item marcado; tema raro vale o dobro
+const ptsOf = (r: ThemeRow) => r.done * (isRare(r.t) ? 20 : 10);
+const MAX_PTS = [...themeByKey.values()].reduce((a, t) => a + t.it.length * (isRare(t) ? 20 : 10), 0);
+const LEVELS: [number, string][] = [
+  [0, 'Interna curiosa'], [0.04, 'Interna afiada'], [0.12, 'Doutora de plantão'], [0.25, 'Caçadora de questões'],
+  [0.42, 'Residente em formação'], [0.6, 'Quase R1'], [0.8, 'Lenda da prova'], [0.97, 'R1 Otorrino'],
+];
+const levelOf = (pts: number) => {
+  const f = pts / MAX_PTS;
+  let i = 0;
+  while (i + 1 < LEVELS.length && f >= LEVELS[i + 1][0]) i++;
+  const next = LEVELS[i + 1];
+  return { n: i + 1, name: LEVELS[i][1], from: Math.round(LEVELS[i][0] * MAX_PTS), to: next ? Math.round(next[0] * MAX_PTS) : MAX_PTS, next: next?.[1] };
+};
+const PHASE_ART = ['🏖️', '🌸', '🩺', '🌴', '🔁', '🧸', '🏆'];
+const PHASE_SHORT = ['Férias', 'Internato GO', 'Clínica + Pedi', 'Férias de julho', 'Revisão geral', 'Pediatria', 'Reta final'];
+const short = (k: string) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))}`;
 
 export default function R1Page() {
   const { data } = useStore();
-  const [tab, setTab] = useState<Tab>(readTab);
-  const [area, setArea] = useState<Area>('go');
   const rows = useMemo(() => planRows(data), [data]);
+  const byKey = useMemo(() => new Map(rows.map((r) => [r.t.k, r])), [rows]);
   const sum = planSummary(rows);
-  const pick = (t: Tab) => {
-    play('pop');
-    setTab(t);
-    try { localStorage.setItem(KEY, t); } catch { /* sem armazenamento */ }
-  };
+  const pts = rows.reduce((a, r) => a + ptsOf(r), 0);
+  const lv = levelOf(pts);
+  const t = today();
+  const boss = PROVAS.find(([d]) => d >= t);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [caderno, setCaderno] = useState<string | null>(null);
 
   return (
-    <div className="page page-r1">
-      <header className="r1-hero">
-        <div className="r1-hero-txt">
-          <p className="eyebrow">Plano 2027</p>
-          <h1 className="h1">Projeto Yas R1</h1>
-          <p>Rumo à R1 de Otorrino</p>
+    <div className="page page-r1 r1x">
+      <header className="r1x-hero">
+        <p className="r1x-ey">Projeto Yas R1 · 2027</p>
+        <h1>Rumo à R1<br />de Otorrino</h1>
+        <p className="r1x-sub">{boss ? `${diffDays(boss[0], t)} dias até o próximo chefão ✨` : 'a jornada do ano ✨'}</p>
+        <svg className="r1x-mtn" viewBox="0 0 170 120" aria-hidden="true">
+          <path d="M0 120 L55 40 L80 70 L115 15 L170 120Z" fill="#f8c9f1" opacity=".35" />
+          <path d="M20 120 L70 60 L95 88 L125 45 L170 120Z" fill="#cfe4ff" opacity=".45" />
+          <path d="M115 15 l0-14 l14 6 l-14 6" fill="#d9ee76" />
+          <path d="M28 118 C60 100 70 95 85 88 S110 60 115 22" stroke="#fff" strokeWidth="3" strokeDasharray="4 6" fill="none" />
+          <circle cx={28 + 87 * Math.min(1, pts / MAX_PTS)} cy={118 - 96 * Math.min(1, pts / MAX_PTS)} r="6" fill="#f38cb8" stroke="#fff" strokeWidth="2" />
+        </svg>
+        <div className="r1x-lvl">
+          <motion.div className="r1x-badge" key={lv.n} initial={{ scale: 0.4, rotate: -30 }} animate={{ scale: 1, rotate: -6 }}>{lv.n}</motion.div>
+          <div className="r1x-xp">
+            <b>{lv.name}</b>
+            <div className="r1x-bar"><i style={{ width: `${Math.min(100, ((pts - lv.from) / Math.max(1, lv.to - lv.from)) * 100)}%` }} /></div>
+            <small>{pts} pontos{lv.next ? ` · faltam ${lv.to - pts} para ${lv.next}` : ' · nível máximo!'}</small>
+          </div>
         </div>
-        <ProgressRing pct={sum.psuPct} size={104} stroke={10} color="#8E6BB8" track="rgba(255,255,255,.85)">
-          <span className="r1-ring"><b>{pc(sum.psuPct)}</b><small>do PSU</small></span>
-        </ProgressRing>
+        <div className="r1x-stats">
+          <div><b>{sum.themesDone}</b>figurinhas</div>
+          <div><b>{pc(sum.psuPct)}</b>do PSU</div>
+          <div><b>{sum.accuracy == null ? '—' : pc(sum.accuracy)}</b>acertos</div>
+        </div>
       </header>
 
-      <div className="r1-stats">
-        <Stat v={pc(sum.pct)} l="do checklist" s={`${sum.done} de ${sum.items} itens`} />
-        <Stat v={`${sum.themesDone}`} l="temas completos" s={`de ${sum.themes}`} />
-        <Stat v={sum.accuracy == null ? '—' : pc(sum.accuracy)} l="de acertos" s={sum.questions ? `em ${sum.questions} questões` : 'nenhuma questão ainda'} />
-      </div>
-      <p className="r1-note">“do PSU” é quanto da prova os itens marcados já cobrem, pelo peso de cada tema.</p>
-
-      <div className="seg seg-tabs r1-tabs" role="tablist" aria-label="Partes do plano">
-        {([['ranking', 'Ranking'], ['temas', 'Temas'], ['semanas', 'Semanas']] as const).map(([id, l]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => pick(id)}>{l}</button>
-        ))}
-      </div>
-
-      {tab === 'ranking' && <Ranking rows={rows} />}
-      {tab === 'temas' && <Themes rows={rows} area={area} setArea={setArea} />}
-      {tab === 'semanas' && <Weeks />}
+      <TodayCard byKey={byKey} onOpen={setSheet} onCaderno={setCaderno} />
+      {boss && <Boss date={boss[0]} name={boss[1]} />}
+      <YearMap />
+      <Album rows={rows} onOpen={setSheet} />
+      <Territories rows={rows} />
+      <Medals rows={rows} />
+      <details className="r1x-more">
+        <summary>🔥 Ranking completo do que mais cai</summary>
+        <Ranking rows={rows} />
+      </details>
       <PlanSettings />
+
+      <ThemeSheet k={sheet} row={sheet ? byKey.get(sheet) : undefined} onClose={() => setSheet(null)} onCaderno={(k) => { setSheet(null); setCaderno(k); }} />
+      <Caderno k={caderno} onClose={() => setCaderno(null)} />
     </div>
   );
 }
 
-function Stat({ v, l, s }: { v: string; l: string; s: string }) {
-  return <div className="r1-stat"><b>{v}</b><span>{l}</span><small>{s}</small></div>;
+/** o tema (da biblioteca) ligado a um tema do plano; cria se ainda não existe */
+function useEnsureTopic() {
+  const { snapshot, saveTopic } = useStore();
+  return (k: string) => {
+    const th = themeByKey.get(k)!;
+    const cur = topicOfTheme(snapshot().topics, k);
+    if (cur) return cur;
+    const tp = newTopic(th);
+    saveTopic(tp);
+    return tp;
+  };
+}
+
+function Caderno({ k, onClose }: { k: string | null; onClose: () => void }) {
+  const { data } = useStore();
+  const ensure = useEnsureTopic();
+  const [id, setId] = useState<string | null>(null);
+  React.useEffect(() => { setId(k ? ensure(k).id : null); }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const topic = id ? data.topics.find((x) => x.id === id) : undefined;
+  return (
+    <Modal open={!!k} onClose={onClose} title={k ? `📒 ${themeByKey.get(k)!.n}` : ''}>
+      {topic && <BookPdfs topic={topic} />}
+    </Modal>
+  );
+}
+
+// ── Carta do dia ──────────────────────────────────────────────
+
+function TodayCard({ byKey, onOpen, onCaderno }: { byKey: Map<string, ThemeRow>; onOpen: (k: string) => void; onCaderno: (k: string) => void }) {
+  const { data } = useStore();
+  const ui = useUI();
+  const t = today();
+  const day = DAYS.find((d) => d.d === t);
+  // hoje sem tema novo (revisão, folga, fim de semana): mostra o próximo
+  const next = DAYS.find((d) => d.d >= t && d.t);
+  const k = day?.t ?? next?.t;
+  if (!k) return null;
+  const th = themeByKey.get(k)!;
+  const sp = specOf.get(th.e)!;
+  const r = byKey.get(k);
+  const isToday = day?.t === k;
+  const mission = data.missions.find((m) => m.id === `r1m-${isToday ? t : next!.d}`);
+  const label = isToday ? `CARTA DO DIA · ${dayChip(t).toUpperCase()}` : `PRÓXIMA CARTA · ${dayChip(next!.d).toUpperCase()}`;
+  return (
+    <section className="r1x-today" style={{ ['--c' as string]: sp.c, ['--k' as string]: sp.k }}>
+      <span className="r1x-tag">{label}</span>
+      {!isToday && day && (day.n || day.e) && <p className="r1x-hoje">Hoje: {day.n ?? `revisar ${day.e!.join(', ')}`} 💛</p>}
+      <button className="r1x-th" onClick={() => onOpen(k)}>
+        <span className="r1x-tic"><PlanIcon name={th.ic} size={34} /></span>
+        <span>
+          <b>{th.n}</b>
+          <span className="r1x-chips"><span>{th.e}</span><span className="hot">cai {th.p} no PSU</span>{isRare(th) && <span className="rare">★ rara</span>}</span>
+        </span>
+      </button>
+      <Checklist theme={th} />
+      <div className="r1x-go">
+        {mission ? <button className="btn btn-primary" onClick={() => ui.openMission(mission.id)}>▶ Estudar agora</button> : <button className="btn btn-primary" onClick={() => onOpen(k)}>Ver o tema</button>}
+        <button className="btn btn-secondary" onClick={() => onCaderno(k)}>📒 Caderno{(r?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${r!.topic!.pdfs!.length}` : ''}</button>
+      </div>
+      <p className="r1x-pts">+{isRare(th) ? 20 : 10} pontos por item · figurinha ao completar!</p>
+    </section>
+  );
+}
+
+function Boss({ date, name }: { date: string; name: string }) {
+  const t = today();
+  const n = diffDays(date, t);
+  const phase = PHASES.find(([a, b]) => a <= date && b >= date)?.[2];
+  return (
+    <section className="r1x-boss">
+      <div className="r1x-cd"><b>{n}</b><small>{n === 1 ? 'dia' : 'dias'}</small></div>
+      <div>
+        <b>👑 Próximo chefão: {name}</b>
+        <p>{n === 0 ? 'é hoje! você consegue 💪' : `simulado em ${short(date)}${phase ? ` · ${phase.toLowerCase()}` : ''}`}</p>
+      </div>
+    </section>
+  );
+}
+
+// ── Mapa do ano ───────────────────────────────────────────────
+
+function YearMap() {
+  const t = today();
+  const [open, setOpen] = useState(false);
+  const cur = Math.max(0, PHASES.findIndex(([a, b]) => a <= t && b >= t));
+  const box = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>('.is-here');
+    if (el && box.current) box.current.scrollLeft = el.offsetLeft - 16;
+  }, []);
+  const [a, b] = PHASES[cur];
+  const weeks = Math.max(1, Math.ceil((diffDays(b, a) + 1) / 7));
+  const wk = Math.max(1, Math.min(weeks, Math.floor(diffDays(t, a) / 7) + 1));
+  return (
+    <section className="r1x-sec">
+      <h2 className="r1x-h">🗺️ Mapa do ano <small>fase {cur + 1} de {PHASES.length}</small></h2>
+      <div className="r1x-isles" ref={box}>
+        {PHASES.map(([s, e, n], i) => (
+          <div key={s} className={`r1x-isle ${i === cur ? 'is-here' : ''} ${e < t ? 'is-past' : ''}`} title={n}>
+            {i === cur && <em>você está aqui</em>}
+            <span className="e">{PHASE_ART[i] ?? '⭐'}</span>
+            <b>{PHASE_SHORT[i] ?? n}</b>
+            <small>{short(s)} – {short(e)}</small>
+            {e < t && <span className="ok">✓</span>}
+          </div>
+        ))}
+      </div>
+      <div className="r1x-dots">
+        {Array.from({ length: weeks }, (_, i) => <i key={i} className={i + 1 < wk ? 'on' : i + 1 === wk ? 'now' : ''} />)}
+        <span>semana {wk} de {weeks} · {PHASES[cur][2]}</span>
+      </div>
+      <button className="btn btn-quiet btn-sm" onClick={() => { play('pop'); setOpen(!open); }}>{open ? 'Esconder as semanas' : 'Ver as semanas do plano'}</button>
+      {open && <Weeks />}
+    </section>
+  );
+}
+
+// ── Álbum de figurinhas ───────────────────────────────────────
+
+function Album({ rows, onOpen }: { rows: ThemeRow[]; onOpen: (k: string) => void }) {
+  const [spec, setSpec] = useState(() => SPECIALTIES[0].n);
+  const sp = SPECIALTIES.find((x) => x.n === spec)!;
+  const list = rows.filter((r) => r.t.e === spec).sort((a, b) => b.t.p - a.t.p || a.t.n.localeCompare(b.t.n, 'pt-BR'));
+  const got = rows.filter((r) => r.pct === 1).length;
+  const gotHere = list.filter((r) => r.pct === 1).length;
+  return (
+    <section className="r1x-album" style={{ ['--c' as string]: sp.c, ['--k' as string]: sp.k }}>
+      <div className="r1x-alb-h"><h2 className="r1x-h">📖 Álbum da R1</h2><small>{got} de {rows.length} figurinhas</small></div>
+      <div className="r1x-pages" role="tablist" aria-label="Páginas do álbum">
+        {SPECIALTIES.map((x) => {
+          const mine = rows.filter((r) => r.t.e === x.n);
+          const full = mine.length > 0 && mine.every((r) => r.pct === 1);
+          return (
+            <button key={x.n} role="tab" aria-selected={x.n === spec} className={x.n === spec ? 'is-on' : ''} style={{ ['--k' as string]: x.k, ['--c' as string]: x.c }} onClick={() => { play('page'); setSpec(x.n); }}>
+              {x.n}{full ? ' 🏅' : ''}
+            </button>
+          );
+        })}
+      </div>
+      <div className="r1x-alb-p"><span className="pg">pág. {spec}</span><small>{gotHere}/{list.length} · ★ = cai muito</small></div>
+      <AnimatePresence mode="wait">
+        <motion.div key={spec} className="r1x-grid" initial={{ rotateY: -60, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={{ rotateY: 60, opacity: 0 }} transition={{ duration: 0.25 }}>
+          {list.map((r, i) => {
+            const full = r.pct === 1;
+            const rare = isRare(r.t);
+            return (
+              <button key={r.t.k} className={`r1x-stk ${full ? 'is-got' : r.done ? 'is-half' : ''} ${rare ? 'is-rare' : ''}`} onClick={() => { play('pop'); onOpen(r.t.k); }} aria-label={`${r.t.n}${full ? ', completa' : r.done ? `, ${r.done} de ${r.t.it.length}` : ''}`}>
+                <span className="n">{i + 1}</span>
+                {rare && <i>★</i>}
+                {full || r.done ? <PlanIcon name={r.t.ic} size={30} /> : <b>?</b>}
+                <small>{r.t.n}</small>
+                {!full && r.done > 0 && <span className="mini"><i style={{ width: pc(r.pct) }} /></span>}
+              </button>
+            );
+          })}
+        </motion.div>
+      </AnimatePresence>
+    </section>
+  );
+}
+
+function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: ThemeRow; onClose: () => void; onCaderno: (k: string) => void }) {
+  const th = k ? themeByKey.get(k) : undefined;
+  const sp = th ? specOf.get(th.e) : undefined;
+  return (
+    <Modal open={!!th} onClose={onClose} title={th?.n ?? ''}>
+      {th && sp && (
+        <div className="r1x-sheet" style={{ ['--c' as string]: sp.c, ['--k' as string]: sp.k }}>
+          <div className="r1x-sheet-h">
+            <span className="r1x-tic"><PlanIcon name={th.ic} size={34} /></span>
+            <div className="r1x-chips">
+              <span>{th.e}</span>
+              <span className="hot">PSU {th.p} · {share(th.p, TOTAL_PSU)}</span>
+              <span>INEP {th.i}</span>
+              {isRare(th) && <span className="rare">★ rara</span>}
+              {th.m ? <span>prioritário Medway</span> : null}
+            </div>
+          </div>
+          <Checklist theme={th} />
+          {row && <ThemeLinks r={row} />}
+          <button className="btn btn-secondary" onClick={() => onCaderno(th.k)}>📒 Cadernos deste tema{(row?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${row!.topic!.pdfs!.length}` : ''}</button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ── Territórios e medalhas ────────────────────────────────────
+
+function Territories({ rows }: { rows: ThemeRow[] }) {
+  return (
+    <section className="r1x-card">
+      <h2 className="r1x-h">🌷 Seus territórios</h2>
+      <div className="r1x-areas">
+        {R1_AREAS.map((a) => {
+          const p = planSummary(rows.filter((r) => r.t.a === a.id));
+          return (
+            <div key={a.id} className="r1x-ar" style={{ ['--c' as string]: a.c, ['--k' as string]: a.ink, ['--p' as string]: Math.round(p.pct * 100) }}>
+              <div className="ring"><span>{pc(p.pct)}</span></div>
+              <b>{a.short}</b>
+              <small>{p.themesDone}/{p.themes}</small>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Medals({ rows }: { rows: ThemeRow[] }) {
+  const s = planSummary(rows);
+  const full = rows.filter((r) => r.pct === 1);
+  const specFull = SPECIALTIES.filter((x) => { const m = rows.filter((r) => r.t.e === x.n); return m.length && m.every((r) => r.pct === 1); }).length;
+  const area = (a: Area) => planSummary(rows.filter((r) => r.t.a === a)).pct;
+  const list: [string, string, boolean][] = [
+    ['🌱', 'Primeiro item', s.done > 0],
+    ['🎴', 'Primeira figurinha', full.length >= 1],
+    ['⭐', 'Primeira rara', full.some((r) => isRare(r.t))],
+    ['📒', '10 figurinhas', full.length >= 10],
+    ['🏅', 'Página completa', specFull >= 1],
+    ['🌟', '10 raras', full.filter((r) => isRare(r.t)).length >= 10],
+    ['📚', '50 figurinhas', full.length >= 50],
+    ['🤰', 'GO pela metade', area('go') >= 0.5],
+    ['🔪', 'Cirurgia pela metade', area('cirurgia') >= 0.5],
+    ['🩺', 'Clínica pela metade', area('clinica') >= 0.5],
+    ['🧸', 'Pediatria pela metade', area('pediatria') >= 0.5],
+    ['🏘️', 'Coletiva pela metade', area('preventiva') >= 0.5],
+    ['💯', 'Metade do PSU', s.psuPct >= 0.5],
+    ['👑', 'Álbum completo', full.length === rows.length && rows.length > 0],
+  ];
+  const n = list.filter((x) => x[2]).length;
+  return (
+    <section className="r1x-card">
+      <h2 className="r1x-h">🏅 Medalhas <small>{n} de {list.length}</small></h2>
+      <div className="r1x-med">
+        {list.sort((a, b) => Number(b[2]) - Number(a[2])).map(([e, l, on]) => <div key={l} className={`r1x-md ${on ? 'is-on' : ''}`}><span>{e}</span>{l}</div>)}
+      </div>
+    </section>
+  );
 }
 
 // ── Ranking ───────────────────────────────────────────────────
@@ -139,62 +400,6 @@ function ThemeLinks({ r }: { r: ThemeRow }) {
       {mission && <button className="btn btn-quiet btn-sm" onClick={() => ui.openMission(mission.id)}>Abrir missão</button>}
       {r.topic && <button className="btn btn-quiet btn-sm" onClick={() => ui.openTopic(r.topic!.id)}>Ficha do tema</button>}
     </div>
-  );
-}
-
-// ── Temas por área ────────────────────────────────────────────
-
-function Themes({ rows, area, setArea }: { rows: ThemeRow[]; area: Area; setArea: (a: Area) => void }) {
-  const info = areaInfo(area);
-  const mine = rows.filter((r) => r.t.a === area);
-  const s = planSummary(mine);
-  return (
-    <section className="r1-sec">
-      <div className="r1-areas">
-        {R1_AREAS.map((a) => {
-          const p = planSummary(rows.filter((r) => r.t.a === a.id));
-          return (
-            <button key={a.id} className={`r1-area ${area === a.id ? 'is-on' : ''}`} aria-pressed={area === a.id} style={{ ['--c' as string]: a.c, ['--c2' as string]: a.c2, ['--k' as string]: a.ink }} onClick={() => { play('pop'); setArea(a.id); }}>
-              <strong>{a.label}</strong>
-              <span>{pc(p.pct)}</span>
-              <span className="r1-bar"><i style={{ width: pc(p.pct) }} /></span>
-            </button>
-          );
-        })}
-      </div>
-      <header className="r1-band" style={{ ['--c' as string]: info.c, ['--c2' as string]: info.c2, ['--k' as string]: info.ink }}>
-        <h2>{info.label}</h2>
-        <p>{s.done} de {s.items} itens · {s.themesDone} de {s.themes} temas completos</p>
-      </header>
-      {SPECIALTIES.filter((x) => x.a === area).map((sp) => {
-        const list = mine.filter((r) => r.t.e === sp.n);
-        const p = planSummary(list);
-        return (
-          <section key={sp.n} className="r1-spec" style={{ ['--c' as string]: sp.c, ['--k' as string]: sp.k }}>
-            <header>
-              <span className="r1-disc"><PlanIcon name={sp.ic} /></span>
-              <h3>{sp.n}</h3>
-              <span className="r1-pct">{pc(p.pct)}</span>
-            </header>
-            {list.map((r, n) => (
-              <article key={r.t.k} className={`r1-theme ${r.pct === 1 ? 'is-full' : ''}`}>
-                <div className="r1-theme-h">
-                  <span className="r1-pos">{n + 1}º</span>
-                  <PlanIcon name={r.t.ic} />
-                  <strong>{r.t.n}{r.t.m ? <i title="Prioritário na Medway"> ★</i> : null}</strong>
-                  <span className="r1-tag">PSU <b>{r.t.p}</b></span>
-                  <span className="r1-tag">INEP <b>{r.t.i}</b></span>
-                  <span className="r1-pct">{pc(r.pct)}</span>
-                </div>
-                <Checklist theme={r.t} />
-                <ThemeLinks r={r} />
-              </article>
-            ))}
-          </section>
-        );
-      })}
-      <p className="r1-note">★ prioritário na Medway</p>
-    </section>
   );
 }
 

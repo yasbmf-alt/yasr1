@@ -3,9 +3,12 @@
 // depois abre na hora, até sem internet. As páginas são desenhadas com o pdf.js.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { resolveAssetUrl } from '../platform/platform';
 import { Icon } from './Icon';
+import { Checklist } from '../r1/Checklist';
+import { play } from '../logic/sound';
+import type { PlanTheme } from '../r1/plano';
 
 const CACHE = 'yas-cadernos-v1';
 const key = (assetId: string) => `/__cadernos__/${encodeURIComponent(assetId)}`;
@@ -79,7 +82,9 @@ function Page({ doc, n, width, onVisible }: { doc: PdfDoc; n: number; width: num
   );
 }
 
-export function PdfReader({ assetId, name, startPage = 1, onClose }: { assetId: string; name: string; startPage?: number; onClose: (lastPage: number) => void }) {
+export function PdfReader({ assetId, name, startPage = 1, onClose, theme }: { assetId: string; name: string; startPage?: number; onClose: (lastPage: number) => void; theme?: PlanTheme }) {
+  const [side, setSide] = useState(false);
+  const wide = typeof window !== 'undefined' && window.innerWidth >= 1000;
   const [doc, setDoc] = useState<PdfDoc | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [prog, setProg] = useState(0);
@@ -118,7 +123,7 @@ export function PdfReader({ assetId, name, startPage = 1, onClose }: { assetId: 
   const seen = (n: number) => setCur(n);
   const curRef = useRef(cur); curRef.current = cur;
   const close = () => onClose(curRef.current);
-  const width = Math.round((vw - 24) * zoom);
+  const width = Math.round(((wide && side ? vw - 340 : vw) - 24) * zoom);
 
   return createPortal(
     <motion.div className="pdf-reader" initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="dialog" aria-label={name}>
@@ -126,15 +131,41 @@ export function PdfReader({ assetId, name, startPage = 1, onClose }: { assetId: 
         <button className="icon-btn" onClick={close} aria-label="Fechar"><Icon name="close" size={20} /></button>
         <b className="pdf-title">{name}</b>
         {doc && <span className="pdf-count">{cur}/{doc.numPages}</span>}
+        {theme && <button className={`icon-btn pdf-ck-btn ${side ? 'is-on' : ''}`} onClick={() => { play('page'); setSide(!side); }} aria-pressed={side}>✓ <span>Checklist</span></button>}
         <button className="icon-btn" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label="Diminuir">−</button>
         <button className="icon-btn" onClick={() => setZoom((z) => Math.min(2.6, +(z + 0.2).toFixed(1)))} aria-label="Aumentar">+</button>
       </header>
+      <div className={`pdf-body ${wide && side ? 'is-split' : ''}`}>
       <div className="pdf-scroll" ref={wrap}>
         {err && <p className="pdf-msg">{err}</p>}
         {!doc && !err && <p className="pdf-msg">Abrindo o caderno… {prog ? `${Math.round(prog * 100)}%` : ''}</p>}
-        {doc && <div className="pdf-pages">{Array.from({ length: doc.numPages }, (_, i) => <Page key={`${i}-${width}`} doc={doc} n={i + 1} width={width} onVisible={seen} />)}</div>}
+        {doc && (
+          <div className="pdf-pages">
+            {Array.from({ length: doc.numPages }, (_, i) => <Page key={`${i}-${width}`} doc={doc} n={i + 1} width={width} onVisible={seen} />)}
+            {theme && <div className="pdf-page pdf-ck-page" style={{ width }}><CkPage theme={theme} /></div>}
+          </div>
+        )}
+      </div>
+      <AnimatePresence>
+        {theme && side && (
+          <motion.aside className="pdf-ck" initial={wide ? { x: 40, opacity: 0 } : { rotateY: -90, opacity: 0 }} animate={{ x: 0, rotateY: 0, opacity: 1 }} exit={wide ? { x: 40, opacity: 0 } : { rotateY: 90, opacity: 0 }} transition={{ duration: 0.3 }} style={{ transformOrigin: 'left center' }}>
+            <CkPage theme={theme} />
+          </motion.aside>
+        )}
+      </AnimatePresence>
       </div>
     </motion.div>,
     document.body,
+  );
+}
+
+/** a página do checklist: fica ao lado do PDF (ou vira a página no celular) */
+function CkPage({ theme }: { theme: PlanTheme }) {
+  return (
+    <div className="pdf-ck-in">
+      <p className="pdf-ck-ey">checklist · o que cai</p>
+      <h3>{theme.n}</h3>
+      <Checklist theme={theme} />
+    </div>
   );
 }

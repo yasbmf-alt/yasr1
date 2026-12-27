@@ -11,6 +11,7 @@ import { forgetPdf, isPdfCached, pdfBytes, PdfReader } from './PdfReader';
 import { play } from '../logic/sound';
 import { uid } from '../logic/dates';
 import type { Topic, TopicPdf } from '../types';
+import { themeByKey } from '../r1/plano';
 
 const CORES = ['#F8C9F1', '#CFE4FF', '#D9EE76', '#FFF3B0', '#E9D8FF', '#FFAEB1'];
 const tamanho = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -111,6 +112,7 @@ export function BookPdfs({ topic }: { topic: Topic }) {
           assetId={lendo.assetId}
           name={lendo.name}
           startPage={lendo.lastPage ?? 1}
+          theme={topic.r1 ? themeByKey.get(topic.r1) : undefined}
           onClose={(pg) => { if (pg !== lendo.lastPage) salvar((l) => l.map((x) => (x.id === lendo.id ? { ...x, lastPage: pg } : x))); setLendo(null); }}
         />
       )}

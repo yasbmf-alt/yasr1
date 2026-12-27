@@ -25,6 +25,8 @@ export const PLAN_VERSION = '2027';
 export const THEMES = P.temas;
 export const SPECIALTIES = P.esp;
 export const PHASES = P.fases;
+export const PROVAS = P.provas;
+export const DAYS = P.dias;
 export const themeByKey = new Map(THEMES.map((t) => [t.k, t]));
 export const specOf = new Map(SPECIALTIES.map((s) => [s.n, s]));
 export const TOTAL_PSU = THEMES.reduce((a, t) => a + t.p, 0);
