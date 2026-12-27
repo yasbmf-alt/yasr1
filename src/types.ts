@@ -245,6 +245,10 @@ export interface Settings {
   r1Plan?: string; // versão do Plano 2027 já montada na trilha
   examRuns?: ExamRun[]; // modo prova (maratonas de estudo em semana de prova)
   arquivos?: { ano: string; at: string; assetId?: string; counts: Record<string, number> }[]; // viradas de ano guardadas
+  trilhaView?: 'planner' | 'trilha' | 'cards'; // como ver a Minha Trilha
+  plannerView?: 'dia' | 'semana' | 'mes'; // aba do caderno
+  dayMarks?: Record<string, DayMark>; // YYYY-MM-DD → marcações do dia no caderno
+  weekNotes?: Record<string, string>; // segunda-feira → prioridades da semana (uma por linha)
 }
 
 export type ExamStepKind = 'tema' | 'flashcards' | 'questoes' | 'prova' | 'correcao' | 'revisao' | 'pausa' | 'premio' | 'bonus' | 'pegadinha' | 'outro';
@@ -270,6 +274,13 @@ export interface ExamRun {
   examDate?: string | null; // dia da prova (contagem regressiva)
   rules?: string[]; // regras do jogo (do plano importado ou escritas)
   dayNames?: Record<string, string>; // nome de cada fase (ex.: "Mundo 1: Pulmão de Aço")
+}
+
+export interface DayMark {
+  kind?: 'simulado' | 'revisao'; // dia de simulado / dia de revisão (marcado por ela)
+  corrido?: boolean; // dia corrido marcado à mão (além do automático)
+  note?: string; // recadinho do dia
+  simDone?: boolean; // já fez o simulado do dia (o aviãozinho vai embora)
 }
 
 export interface TodoItem {

@@ -11,7 +11,8 @@ import { internatoTheme } from '../logic/missionTheme';
 import { MissionPanel } from './MissionPanel';
 import { ChapterEditor, NewMission } from './TrilhaForms';
 import { areaOf, type Chapter, type Mission, type Note, type NoteColor } from '../types';
-import { dayChip } from '../r1/plano';
+import { dayChip, specOf, themeByKey } from '../r1/plano';
+import { PlanIcon } from '../r1/PlanIcon';
 import { chapterMissions, chapterProgress, currentChapter, missionProgress } from '../logic/progress';
 import { diffDays, fmtRange, today, uid } from '../logic/dates';
 import { CONTEXT_LINES, greeting, motivational, pickRare } from '../logic/messages';
@@ -25,6 +26,9 @@ import { Leaf } from '../assets/trailArt';
 import { Candy, TrailCat } from '../components/Secrets';
 import { StreakFlame } from '../components/StreakFlame';
 import { HomeSeason, useHomeSeason } from '../components/HomeSeason';
+import { Planner } from '../planner/Planner';
+import { CardsView } from '../planner/Cards';
+import { SimPlane } from '../planner/SimPlane';
 
 // Cada capítulo ganha um "mapa" de cor própria, como os andares da referência.
 const THEMES = [
@@ -38,7 +42,8 @@ const THEMES = [
 export const chapterTheme = (n: number) => THEMES[(Math.max(1, n) - 1) % THEMES.length];
 
 export function Trilha() {
-  const { data } = useStore();
+  const { data, saveSettings } = useStore();
+  const view = data.settings.trilhaView ?? 'planner';
   // por data (o capítulo especial entra no meio, nos dias dele); empate pelo número
   const chapters = useMemo(() => [...data.chapters].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.number - b.number), [data.chapters]);
   const [chId, setChId] = useState<string | null>(() => currentChapter(data.chapters)?.id ?? null);
@@ -73,8 +78,21 @@ export function Trilha() {
   return (
     <div className={`page page-trilha ${season ? `season-${season}` : ''}`}>
       <HomeSeason season={season} />
+      <SimPlane />
       <Greeting />
-      {chapters.length === 0 ? (
+      <div className="tv-switch" role="tablist" aria-label="Como ver a trilha">
+        {([['planner', 'Planner'], ['trilha', 'Trilha'], ['cards', 'Cards']] as const).map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'is-on' : ''} onClick={() => { play('pop'); saveSettings({ trilhaView: v }); }}>
+            {view === v && <motion.span layoutId="tv-pill" className="tv-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+            <span>{l}</span>
+          </button>
+        ))}
+      </div>
+      {view === 'planner' ? (
+        <Planner onOpen={(id) => setOpenMission(id)} />
+      ) : view === 'cards' ? (
+        <CardsView onOpen={(id) => setOpenMission(id)} />
+      ) : chapters.length === 0 ? (
         <div className="empty-big">
           <h2>Sua trilha ainda está vazia</h2>
           <p>Cada capítulo é uma semana do seu cronograma. Crie o primeiro e adicione as missões dele.</p>
@@ -287,7 +305,9 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
   const progressEnd = prog.complete ? n : lastDone;
   const currentIdx = ms.findIndex((m) => !missionProgress(m).complete);
   const samples = useMemo(() => samplePath(pts), [n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const classic = theme === 'classico';
+  // sem floresta: só um fundinho colorido que se mexe devagar
+  const soft = true;
+  const classic = !soft && theme === 'classico';
   // a paisagem clássica é montada em pixels: precisa da largura real do mapa
   const [bw, setBw] = useState(0);
   useLayoutEffect(() => {
@@ -300,8 +320,8 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
   }, []);
   const land = useMemo(() => (classic && bw ? buildLandscape(n, H, bw, chapter.number, samples) : null), [classic, n, H, bw, chapter.number, samples]);
   const scene = useMemo(
-    () => (classic ? { props: land?.props ?? [], pathDeco: [], streams: [], pond: null } : buildScene(theme, n, H, chapter.number, samples)),
-    [classic, land, theme, n, H, chapter.number, samples],
+    () => (soft ? { props: [], pathDeco: [], streams: [], pond: null } : classic ? { props: land?.props ?? [], pathDeco: [], streams: [], pond: null } : buildScene(theme, n, H, chapter.number, samples)),
+    [soft, classic, land, theme, n, H, chapter.number, samples],
   );
   const chestCtl = useAnimation();
   // trecho recém-concluído do caminho: desenha só a parte nova, com brilho
@@ -345,7 +365,7 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
 
   return (
     <section
-      className={`board-wrap scene-${theme}`}
+      className={`board-wrap ${soft ? 'board-soft' : `scene-${theme}`}`}
       style={{ ['--map' as string]: sc.bg, ['--path' as string]: sc.path, ['--edge' as string]: sc.edge, ['--hill' as string]: sc.hill, ['--hill2' as string]: sc.hill2, ['--dash' as string]: sc.dash, ['--tab' as string]: th.tab }}
     >
       <div className="board-head">
@@ -363,7 +383,7 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
 
       <div className="board" ref={boardRef} style={{ height: H }}>
         <svg className="board-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          {classic ? (
+          {soft ? null : classic ? (
             <LandscapeGround H={H} land={land} />
           ) : (
             <>
@@ -395,7 +415,7 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
           <path d={full} fill="none" stroke="var(--edge)" strokeWidth={classic ? 54 : 50} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           <path d={full} fill="none" stroke="var(--path)" strokeWidth={theme === 'pedras' ? 30 : 42} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {classic && <path d={full} fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="18" strokeLinecap="round" vectorEffect="non-scaling-stroke" transform="translate(-6 -3)" />}
-          {theme === 'bosque' && <path d={full} fill="none" stroke="#C9A27E" strokeWidth="2" strokeDasharray="2 14" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity=".6" />}
+          {!soft && theme === 'bosque' && <path d={full} fill="none" stroke="#C9A27E" strokeWidth="2" strokeDasharray="2 14" strokeLinecap="round" vectorEffect="non-scaling-stroke" opacity=".6" />}
           {progressEnd >= 1 && (
             <motion.path
               key={progressEnd}
@@ -420,7 +440,7 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
           {theme !== 'pedras' && <path d={full} fill="none" stroke="var(--dash)" strokeOpacity=".9" strokeWidth="3" strokeDasharray="10 12" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
         </svg>
 
-        {theme === 'noturno' && (
+        {!soft && theme === 'noturno' && (
           <>
             <span className="moon" aria-hidden="true" />
             {Array.from({ length: Math.ceil(H / 40) }).map((_, i) => (
@@ -428,7 +448,7 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
             ))}
           </>
         )}
-        {theme !== 'noturno' && [0, 1, 2].map((i) => (
+        {!soft && theme !== 'noturno' && [0, 1, 2].map((i) => (
           <div key={`c${i}`} className={`cloud ${ambient ? 'is-drifting' : ''}`} style={{ left: `${[12, 62, 84][i]}%`, top: classic ? [-18, -4, -26][i] : [20, 70, 300][i], animationDelay: `${i * -7}s`, width: [110, 90, 120][i] }}>
             <Asset slot="trail.decor.nuvem" />
           </div>
@@ -460,16 +480,16 @@ function Board({ chapter, onOpen, onEdit, onNewMission }: { chapter: Chapter; on
             <Asset slot={`trail.decor.${p.kind}`} />
           </div>
         ))}
-        {ambient && theme === 'noturno' && Array.from({ length: 14 }).map((_, i) => (
+        {!soft && ambient && theme === 'noturno' && Array.from({ length: 14 }).map((_, i) => (
           <span key={`ff${i}`} className="firefly" style={{ left: `${(i * 53) % 100}%`, top: 80 + ((i * 131) % Math.max(200, H - 120)), animationDelay: `${i * -0.7}s` }} aria-hidden="true" />
         ))}
-        {ambient && theme === 'bosque' && Array.from({ length: 8 }).map((_, i) => (
+        {!soft && ambient && theme === 'bosque' && Array.from({ length: 8 }).map((_, i) => (
           <span key={`lf${i}`} className="falling-leaf" style={{ left: `${(i * 13 + 4) % 100}%`, animationDelay: `${i * 1.6}s`, animationDuration: `${10 + (i % 4) * 2}s` }} aria-hidden="true"><Leaf hue={i} /></span>
         ))}
-        {ambient && theme === 'florido' && Array.from({ length: 8 }).map((_, i) => (
+        {!soft && ambient && theme === 'florido' && Array.from({ length: 8 }).map((_, i) => (
           <span key={`pt${i}`} className="fx fx-primavera trail-petal" style={{ left: `${(i * 13 + 6) % 100}%`, animationDelay: `${i * 1.4}s`, animationDuration: `${10 + (i % 4) * 2}s` }} aria-hidden="true" />
         ))}
-        {ambient && theme !== 'noturno' && <Butterflies H={H} />}
+        {!soft && ambient && theme !== 'noturno' && <Butterflies H={H} />}
         <EventDecor scene="trilha" />
         {(() => {
           const hide = scene.props.find((p) => p.kind === 'arbusto') ?? scene.props[1];
@@ -602,7 +622,13 @@ function Station({ m, x, y, current, index, onOpen }: { m: Mission; x: number; y
       >
         <ProgressRing pct={p.pct} size={special ? 124 : 112} stroke={8} color={p.complete ? 'var(--salvia-esc)' : 'var(--rosa-medio)'} track="rgba(255,255,255,.8)">
           <span className="station-face">
-            <MissionArt m={m} area={topic?.area ?? 'geral'} />
+            {topic?.r1 && themeByKey.get(topic.r1) && m.kind === 'medway' ? (
+              <span className="station-plan" style={{ ['--c' as string]: specOf.get(themeByKey.get(topic.r1)!.e)?.c, ['--k' as string]: specOf.get(themeByKey.get(topic.r1)!.e)?.k }}>
+                <PlanIcon name={themeByKey.get(topic.r1)!.ic} size={52} />
+              </span>
+            ) : (
+              <MissionArt m={m} area={topic?.area ?? 'geral'} />
+            )}
           </span>
         </ProgressRing>
         {p.complete && (

@@ -8,6 +8,8 @@ import { daySegments, duration, EVENT_TYPES, eventTitle, eventType, fromMin, occ
 import { addDays, diffDays, DIAS_CURTOS, fmtRange, fromKey, MESES_LONGOS, pad, today, toKey, uid, weekStart } from '../logic/dates';
 import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
+import { Notebook } from '../planner/Planner';
+import { MissionPanel } from './MissionPanel';
 
 const HH = 48; // px por hora
 const SNAP = 15;
@@ -23,6 +25,25 @@ interface PendingMove {
 }
 
 export function Agenda() {
+  const [grid, setGrid] = useState(false);
+  const [mission, setMission] = useState<string | null>(null);
+  if (!grid) {
+    return (
+      <div className="page page-agenda">
+        <header className="ag-head">
+          <div className="ag-nav"><h1 className="h1">Agenda</h1></div>
+          <button className="btn btn-quiet btn-sm" onClick={() => setGrid(true)}><Icon name="grid" size={16} /> Grade de horários</button>
+        </header>
+        <p className="ag-sub">O mesmo caderno da Minha Trilha: o que você marcar aqui aparece lá, e os temas do plano aparecem aqui.</p>
+        <Notebook agenda onOpen={setMission} />
+        <MissionPanel missionId={mission} onClose={() => setMission(null)} />
+      </div>
+    );
+  }
+  return <AgendaGrid onBack={() => setGrid(false)} />;
+}
+
+function AgendaGrid({ onBack }: { onBack: () => void }) {
   const { data, saveSettings, saveEvent } = useStore();
   const view = data.settings.agendaView ?? 'semana';
   const [cursor, setCursor] = useState(today());
@@ -78,7 +99,8 @@ export function Agenda() {
     <div className="page page-agenda">
       <header className="ag-head">
         <div className="ag-nav">
-          <h1 className="h1">Agenda</h1>
+          <button className="icon-btn" onClick={onBack} aria-label="Voltar para o caderno"><Icon name="chevronL" /></button>
+          <h1 className="h1">Grade</h1>
           <div className="btn-row">
             <button className="icon-btn" onClick={() => shift(-1)} aria-label="Anterior"><Icon name="chevronL" /></button>
             <button className="btn btn-quiet btn-sm" onClick={() => setCursor(today())}>Hoje</button>

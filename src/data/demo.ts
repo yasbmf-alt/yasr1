@@ -3,6 +3,7 @@ import type { ErrorGroup, Activity, AgendaEvent, Area, Chapter, DataSnapshot, De
 import { newCardState } from '../logic/fsrs';
 import { DEFAULT_SETTINGS } from '../types';
 import { addDays, today, weekStart } from '../logic/dates';
+import { buildPlan } from '../r1/plano';
 
 const SUBS = ['tratamento', 'diagnostico', 'conduta', 'classificacao', 'tratamento', 'complicacoes'] as const;
 const RS = [['conceito'], ['desatencao'], ['conceito', 'interpretacao'], ['esquecimento'], ['conceito']] as const;
@@ -201,10 +202,17 @@ export function makeDemo(): DataSnapshot {
   }
   pile('dd2', 'Colecistite', 70, 120, 8);
   pile('dd3', 'Pré-eclâmpsia', 50, 90, 6);
-  return { chapters, missions, topics, sessions, notes: [{ id: 'dn1', text: 'Exemplo de lembrete dentro do livro', color: 'manteiga', x: 7, y: 140, rot: -3, chapterId: null, createdAt: new Date().toISOString(), topicId: 'd1', onTrail: false, bx: 8, by: 10 }], events, simulados, decks, cards, errnotes: [{ id: 'den1', area: 'clinica', topicId: 'd1', subject: '', subtema: 'tratamento', text: 'Exemplo: confundo a ordem dos degraus do tratamento.', createdAt: new Date().toISOString() }],
+  const snap: DataSnapshot = { chapters, missions, topics, sessions, notes: [{ id: 'dn1', text: 'Exemplo de lembrete dentro do livro', color: 'manteiga', x: 7, y: 140, rot: -3, chapterId: null, createdAt: new Date().toISOString(), topicId: 'd1', onTrail: false, bx: 8, by: 10 }], events, simulados, decks, cards, errnotes: [{ id: 'den1', area: 'clinica', topicId: 'd1', subject: '', subtema: 'tratamento', text: 'Exemplo: confundo a ordem dos degraus do tratamento.', createdAt: new Date().toISOString() }],
     macetes: [
       { id: 'dmc1', title: 'Exemplo de macete', text: 'Exemplo: escreva aqui o seu macete com as suas palavras.', area: 'clinica', topicId: 'd1', tags: ['exemplo'], createdAt: new Date().toISOString() },
       { id: 'dmc2', title: 'Outro exemplo', text: 'Exemplo de macete de cirurgia.', area: 'cirurgia', topicId: 'd2', tags: [], createdAt: new Date().toISOString() },
     ],
     letters: [], vouchers: [], settings: { ...DEFAULT_SETTINGS } };
+  // o plano 2027 também aparece no modo demonstração (planner, cards e trilha)
+  for (const { col, doc } of buildPlan(snap)) {
+    const list = snap[col as keyof DataSnapshot] as unknown as { id: string }[];
+    const i = list.findIndex((x) => x.id === doc.id);
+    if (i >= 0) list[i] = doc; else list.push(doc);
+  }
+  return snap;
 }

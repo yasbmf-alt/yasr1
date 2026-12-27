@@ -22,7 +22,7 @@ const share = (n: number, total: number) => `${((n / total) * 100).toFixed(1).re
 
 // figurinha rara: os temas que mais caem (os ~20% do topo no PSU)
 const RARE_MIN = [...themeByKey.values()].map((t) => t.p).sort((a, b) => b - a)[Math.floor(themeByKey.size * 0.2)] ?? 99;
-const isRare = (t: PlanTheme) => t.p >= RARE_MIN && t.p > 0;
+export const isRare = (t: PlanTheme) => t.p >= RARE_MIN && t.p > 0;
 // figurinha colada = checklist completo + pelo menos 80% de acerto em 10 questões ou mais
 export const MIN_Q = 10;
 export const MIN_ACC = 0.8;
@@ -108,7 +108,7 @@ export default function R1Page() {
 }
 
 /** o tema (da biblioteca) ligado a um tema do plano; cria se ainda não existe */
-function useEnsureTopic() {
+export function useEnsureTopic() {
   const { snapshot, saveTopic } = useStore();
   return (k: string) => {
     const th = themeByKey.get(k)!;
@@ -120,7 +120,7 @@ function useEnsureTopic() {
   };
 }
 
-function Caderno({ k, onClose }: { k: string | null; onClose: () => void }) {
+export function Caderno({ k, onClose }: { k: string | null; onClose: () => void }) {
   const { data } = useStore();
   const ensure = useEnsureTopic();
   const [id, setId] = useState<string | null>(null);
