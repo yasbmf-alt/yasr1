@@ -195,11 +195,16 @@ function Resultado({ k, c, pontos, pre, conta, onGuardar }: { k: string; c: numb
 }
 const titulo = (c: number[]) => (c[0] / Math.max(1, c.reduce((a, b) => a + b, 0)) >= 0.8 ? 'Esse tema é seu' : c[3] || c[2] ? 'Achei o que revisar' : 'Está quase lá');
 
-function useSexta(k: string) {
+function useSexta(k: string, onde: string) {
   const ui = useUI();
   const { muda } = useEstudo(k);
   return (l: string[]) => {
-    if (l.length) muda((e) => ({ sexta: [...new Set([...(e.sexta ?? []), ...l])] }));
+    if (l.length) muda((e) => ({
+      sexta: [...new Set([...(e.sexta ?? []), ...l])],
+      // aparecem também no quadrado do tema, no caderno de revisão rápida
+      origem: { ...e.origem, ...Object.fromEntries(l.map((x) => [x, onde])) },
+      visto: (e.visto ?? []).filter((x) => !l.includes(x)),
+    }));
     ui.toast(l.length > 1 ? `${l.length} pontos foram para a sua sexta` : l.length ? '1 ponto foi para a sua sexta' : 'Guardado');
     som('carimbo', 0.8);
   };
@@ -225,7 +230,7 @@ function Gabarito({ k, onClose }: { k: string; onClose: () => void }) {
   const [ult, setUlt] = useState(-1);
   const [fim, setFim] = useState<number[] | null>(null);
   const reg = useRegistro(k);
-  const sexta = useSexta(k);
+  const sexta = useSexta(k, 'Meu gabarito');
   const muda = (q: number) => {
     const n = Math.max(5, Math.min(60, m.length + q));
     som('bolha');
@@ -275,7 +280,7 @@ function Questoes({ k, onClose, onImportar }: { k: string; onClose: () => void; 
   const [r, setR] = useState<{ id: string; cor: Cor4 }[]>([]);
   const [fim, setFim] = useState(false);
   const reg = useRegistro(k);
-  const sexta = useSexta(k);
+  const sexta = useSexta(k, 'Questões');
   const salvou = useRef(false);
   const cartao = useRef<HTMLDivElement>(null);
   const conta4 = (l: { cor: Cor4 }[]) => [0, 1, 2, 3].map((x) => l.filter((y) => y.cor === x).length);
@@ -366,7 +371,7 @@ function Minuto({ k, onClose, onImportar }: { k: string; onClose: () => void; on
   const [dito, setDito] = useState<Set<string>>(new Set());
   const [fase, setFase] = useState<'antes' | 'falando' | 'fim'>('antes');
   const [s, setS] = useState(60);
-  const sexta = useSexta(k);
+  const sexta = useSexta(k, 'Explicar em 1 minuto');
   const dentro = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (fase !== 'falando') return;

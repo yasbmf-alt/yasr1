@@ -144,6 +144,9 @@ export interface TemaEstudo {
   questoes?: Questao[];
   pontos?: string[]; // o que não pode faltar no "explicar em 1 minuto"
   sexta?: string[]; // o que voltar na revisão de sexta
+  caderno?: string; // resumo dela no caderno de revisão rápida (HTML simples, já limpo)
+  origem?: Record<string, string>; // ponto errado -> em que teste foi
+  visto?: string[]; // pontos errados que já saíram do caderno ("Já sei" ou levados para a folha)
 }
 
 // ── Mapa conceitual ────────────────────────────────────────────

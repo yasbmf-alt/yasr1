@@ -38,6 +38,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M8 4h10a2.5 2.5 0 0 1 2.5 2.5V16" />
     </>
   ),
+  caderno: (
+    <>
+      <rect x="5.5" y="3.5" width="14" height="17" rx="2.5" />
+      <path d="M3.5 8h4M3.5 12h4M3.5 16h4M11.5 8.5h4.5M11.5 12.5h3" />
+    </>
+  ),
   config: (
     <>
       <circle cx="12" cy="12" r="3" />

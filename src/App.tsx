@@ -27,6 +27,9 @@ import { PlanInstaller } from './r1/PlanInstaller';
 
 const R1 = React.lazy(() => import('./r1/R1Page'));
 
+const Caderno = React.lazy(() => import('./caderno/CadernoPage'));
+const CARREGANDO = <div className="loading"><span className="loading-dot" /><span className="loading-dot" /><span className="loading-dot" /></div>;
+
 const NAV: { id: Page; label: string; icon: string }[] = [
   { id: 'trilha', label: 'Minha Trilha', icon: 'trilha' },
   { id: 'r1', label: 'R1', icon: 'r1' },
@@ -38,6 +41,7 @@ const NAV: { id: Page; label: string; icon: string }[] = [
   { id: 'painel', label: 'Painel', icon: 'chart' },
   { id: 'simulados', label: 'Simulados', icon: 'simulados' },
   { id: 'flashcards', label: 'Flashcards', icon: 'flashcards' },
+  { id: 'caderno', label: 'Caderno', icon: 'caderno' },
   { id: 'config', label: 'Configurações', icon: 'config' },
 ];
 
@@ -173,7 +177,7 @@ function Main() {
                 transition={{ duration: 0.22 }}
               >
                 {page === 'trilha' && <Trilha />}
-                {page === 'r1' && <React.Suspense fallback={<div className="loading"><span className="loading-dot" /><span className="loading-dot" /><span className="loading-dot" /></div>}><R1 /></React.Suspense>}
+                {page === 'r1' && <React.Suspense fallback={CARREGANDO}><R1 /></React.Suspense>}
                 {page === 'evolucao' && <Evolucao />}
                 {page === 'biblioteca' && <Biblioteca />}
                 {page === 'agenda' && <Agenda />}
@@ -182,6 +186,7 @@ function Main() {
                 {page === 'painel' && <Painel />}
                 {page === 'quarto' && <Quarto />}
                 {page === 'flashcards' && <Flashcards />}
+                {page === 'caderno' && <React.Suspense fallback={CARREGANDO}><Caderno /></React.Suspense>}
                 {page === 'config' && <Configuracoes />}
               </motion.div>
             </AnimatePresence>

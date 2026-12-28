@@ -11,7 +11,7 @@ import { EventCard } from './EventDecor';
 
 // ── Contexto de interface: celebrações, bolhas e navegação ────
 
-export type Page = 'trilha' | 'r1' | 'quarto' | 'biblioteca' | 'agenda' | 'evolucao' | 'revisoes' | 'painel' | 'simulados' | 'flashcards' | 'config';
+export type Page = 'trilha' | 'r1' | 'quarto' | 'biblioteca' | 'agenda' | 'evolucao' | 'revisoes' | 'painel' | 'simulados' | 'flashcards' | 'caderno' | 'config';
 
 interface Celebration {
   kind: 'mission' | 'chapter';
@@ -43,6 +43,9 @@ interface UI {
   studyDeck(deckId: string): void; // abre os flashcards já estudando este baralho
   pendingStudy: string | null;
   clearPendingStudy(): void;
+  openCaderno(tema: string): void; // abre o caderno de revisão rápida já neste tema
+  pendingCaderno: string | null;
+  clearPendingCaderno(): void;
   pendingBook: string | null;
   pendingMacete: string | null; // abrir o livro direto neste macete
   clearPendingBook(): void;
@@ -60,7 +63,7 @@ export const useUI = () => {
   return u;
 };
 
-const PAGES: Page[] = ['trilha', 'r1', 'quarto', 'biblioteca', 'agenda', 'evolucao', 'revisoes', 'painel', 'simulados', 'flashcards', 'config'];
+const PAGES: Page[] = ['trilha', 'r1', 'quarto', 'biblioteca', 'agenda', 'evolucao', 'revisoes', 'painel', 'simulados', 'flashcards', 'caderno', 'config'];
 const pageFromHash = (): Page => {
   const h = location.hash.replace('#', '') as Page;
   return PAGES.includes(h) ? h : 'trilha';
@@ -76,6 +79,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
   const [pendingBook, setPendingBook] = useState<string | null>(null);
   const [pendingMacete, setPendingMacete] = useState<string | null>(null);
   const [pendingStudy, setPendingStudy] = useState<string | null>(null);
+  const [pendingCaderno, setPendingCaderno] = useState<string | null>(null);
   const [roomView, setRoomView] = useState<string | null>(null);
   const [queue, setQueue] = useState<Overlay[]>([]);
   const shift = useCallback(() => setQueue((q) => q.slice(1)), []);
@@ -150,6 +154,17 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
       setPage('flashcards');
       try {
         history.replaceState(null, '', '#flashcards');
+      } catch {
+        /* ignore */
+      }
+    },
+    pendingCaderno,
+    clearPendingCaderno: () => setPendingCaderno(null),
+    openCaderno: (k) => {
+      setPendingCaderno(k);
+      setPage('caderno');
+      try {
+        history.replaceState(null, '', '#caderno');
       } catch {
         /* ignore */
       }

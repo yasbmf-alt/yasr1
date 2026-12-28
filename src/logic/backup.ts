@@ -13,7 +13,7 @@ type ListKey = (typeof LISTS)[number];
 export const LIST_LABEL: Record<ListKey, string> = {
   chapters: 'Capítulos', missions: 'Missões', topics: 'Temas', sessions: 'Registros de estudo', notes: 'Post-its',
   events: 'Agenda', simulados: 'Simulados', decks: 'Baralhos', cards: 'Flashcards', errnotes: 'Notas da gaveta',
-  macetes: 'Macetes', letters: 'Cartinhas', vouchers: 'Vales de mimos', yasland: 'Registros da Yasland', estudo: 'Questões e pontos importados',
+  macetes: 'Macetes', letters: 'Cartinhas', vouchers: 'Vales de mimos', yasland: 'Registros da Yasland', estudo: 'Questões, pontos e caderno por tema',
 };
 
 export interface BackupFile {

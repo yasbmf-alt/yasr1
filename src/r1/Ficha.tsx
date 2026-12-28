@@ -84,6 +84,7 @@ export function Ficha({ k, row, dia, onClose, onCaderno }: { k: string; row: The
             <button className="bt" style={{ marginTop: 12 }} onClick={() => { onClose(); if (row.topic && nf) ui.studyDeck(`tema:${row.topic.id}`); else ui.studyDeck(`importar:${k}`); }}>{nf ? 'Fazer os flashes deste tema' : 'Importar flashes deste tema'}</button>
             <div className="ata">
               <MedwayButton theme={t} className="ch" />
+              <button className="ch" onClick={() => { onClose(); ui.openCaderno(k); }}>Abrir no caderno</button>
               <button className="ch" onClick={() => onCaderno(k)}>Cadernos em PDF{row.topic?.pdfs?.length ? ` (${row.topic.pdfs.length})` : ''}</button>
               {missao && <button className="ch" onClick={() => { onClose(); ui.openMission(missao); }}>Abrir missão</button>}
               {row.topic && <button className="ch" onClick={() => { onClose(); ui.openTopic(row.topic!.id); }}>Histórico do tema</button>}

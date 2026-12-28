@@ -4,6 +4,10 @@ import type { TemaEstudo } from '../types';
 
 export const estudoDe = (l: TemaEstudo[] | undefined, k: string): TemaEstudo => l?.find((x) => x.k === k) ?? { id: `est:${k}`, k };
 
+/** o que ela errou neste tema e ainda não resolveu no caderno */
+export const errosDe = (e?: TemaEstudo) =>
+  [...new Set([...Object.keys(e?.origem ?? {}), ...(e?.sexta ?? [])])].filter((t) => !e?.visto?.includes(t)).map((t) => ({ t, o: e?.origem?.[t] ?? '' }));
+
 export function useEstudo(k: string) {
   const { data, snapshot, saveEstudo } = useStore();
   return {
