@@ -264,7 +264,10 @@ function DataSection({ mode, data }: { mode: string; data: DataSnapshot }) {
             <strong>Conta</strong>
             <p className="muted">{email}</p>
           </div>
-          <button className="btn btn-quiet btn-sm" onClick={() => void supa()?.then((m) => m.signOut())}>Sair</button>
+          <div className="btn-row">
+            <TrocarSenha />
+            <button className="btn btn-quiet btn-sm" onClick={() => void supa()?.then((m) => m.signOut())}>Sair</button>
+          </div>
         </div>
       )}
       <p className="muted small">{last ? `Último backup baixado: ${new Date(last).toLocaleDateString('pt-BR')}.` : 'Você ainda não baixou nenhum backup por aqui.'}</p>
@@ -580,5 +583,31 @@ function PhrasesSection() {
         <span className="muted small">A imagem da celebração você troca em Ilustrações, logo abaixo.</span>
       </div>
     </section>
+  );
+}
+
+function TrocarSenha() {
+  const { toast } = useUI();
+  const [open, setOpen] = useState(false);
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!open) return <button className="btn btn-quiet btn-sm" onClick={() => setOpen(true)}>Trocar senha</button>;
+  const save = async () => {
+    setBusy(true); setErr(null);
+    const m = await supa()!;
+    const e = await m.updatePassword(pass);
+    setBusy(false);
+    if (e) return setErr(e);
+    setOpen(false); setPass('');
+    toast('Senha nova salva e conferida! Use ela no iPad. 💛');
+  };
+  return (
+    <div className="cfg-pass">
+      <input type="text" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="senha nova (8+ letras)" value={pass} onChange={(e) => setPass(e.target.value)} />
+      <button className="btn btn-primary btn-sm" disabled={busy || pass.length < 8} onClick={() => void save()}>{busy ? '…' : 'Salvar'}</button>
+      <button className="btn btn-quiet btn-sm" onClick={() => { setOpen(false); setPass(''); setErr(null); }}>Cancelar</button>
+      {err && <p className="form-error">{err}</p>}
+    </div>
   );
 }

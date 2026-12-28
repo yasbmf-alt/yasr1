@@ -3909,3 +3909,8 @@ html.corr-wide .corr-log .cw-clock { font-size: 20px; }
 .login-pass { position: relative; display: block; }
 .login-pass input { width: 100%; padding-right: 48px; }
 .login-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 18px; cursor: pointer; padding: 6px; }
+
+.login-magic { flex-basis: 100%; text-align: center; margin-top: 4px; }
+.cfg-pass { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cfg-pass input { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); font: inherit; }
+.cfg-pass .form-error { flex-basis: 100%; margin: 0; }

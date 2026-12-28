@@ -11,7 +11,17 @@ const TABLE = 'yas_docs';
 const BUCKET = 'yas-assets';
 
 let client: SupabaseClient | null = null;
+// links antigos voltavam como "/#nova-senha#access_token=…": dois "#" fazem o
+// Supabase não achar a sessão. Arruma o endereço antes de criar o cliente.
+function fixRecoveryHash() {
+  if (typeof location === 'undefined') return;
+  const h = location.hash;
+  const i = h.indexOf('#', 1);
+  if (i > 0 && /access_token=|error/.test(h.slice(i))) history.replaceState(null, '', location.pathname + '?nova-senha=1' + h.slice(i));
+}
+
 export function sb(): SupabaseClient {
+  if (!client) fixRecoveryHash();
   return (client ??= createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'yasr1-auth' },
   }));
@@ -49,12 +59,26 @@ export async function signUp(email: string, password: string): Promise<string | 
   return data.session ? null : 'confirm';
 }
 export async function resetPassword(email: string): Promise<string | null> {
-  const { error } = await sb().auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/#nova-senha` });
+  const { error } = await sb().auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/?nova-senha=1` });
   return error ? authError(error) : null;
 }
 export async function updatePassword(password: string): Promise<string | null> {
-  const { error } = await sb().auth.updateUser({ password });
-  return error ? authError(error) : null;
+  const { error, data } = await sb().auth.updateUser({ password });
+  if (error) return error.code === 'same_password' ? null : authError(error);
+  // confere de verdade: entra de novo com a senha nova
+  const email = data.user?.email;
+  if (email) {
+    const { error: e2 } = await sb().auth.signInWithPassword({ email, password });
+    if (e2) return 'A senha não ficou salva. Tente de novo ou use “Entrar com link no e-mail”.';
+  }
+  return null;
+}
+export async function signInWithLink(email: string): Promise<string | null> {
+  const { error } = await sb().auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin } });
+  return error ? (error.code === 'otp_disabled' || /signups/i.test(error.message) ? 'Não achei conta com esse e-mail.' : authError(error)) : null;
+}
+export async function currentEmail(): Promise<string | null> {
+  return (await currentSession())?.user.email ?? null;
 }
 export async function signOut() {
   await sb().auth.signOut();

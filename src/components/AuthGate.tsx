@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Mascot } from '../assets/art';
 import { supa } from '../platform/platform';
 
-type Mode = 'entrar' | 'criar' | 'esqueci' | 'nova-senha';
+type Mode = 'entrar' | 'criar' | 'esqueci' | 'nova-senha' | 'link';
 
 // o link do e-mail chega com "type=recovery" no endereço; o Supabase limpa o
 // endereço logo ao abrir, então guardamos antes se veio do "esqueci a senha"
@@ -54,14 +54,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       </div>
     );
   if (state === 'in' && uid) return <>{children}</>;
-  return <Login initial={state === 'recovery' ? 'nova-senha' : 'entrar'} onDone={() => { history.replaceState(null, '', '#trilha'); setState('in'); }} />;
+  return <Login initial={state === 'recovery' ? 'nova-senha' : 'entrar'} onDone={() => { history.replaceState(null, '', location.pathname + '#trilha'); setState('in'); }} />;
 }
 
 function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
   const [mode, setMode] = useState<Mode>(initial);
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(initial === 'nova-senha');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'erro' | 'ok'; text: string } | null>(LINK_ERROR ? { tone: 'erro', text: LINK_ERROR } : null);
 
@@ -87,6 +87,13 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
         setMsg({ tone: 'ok', text: 'Se esse e-mail tiver conta, chegou um link para criar uma senha nova.' });
         return;
       }
+    } else if (mode === 'link') {
+      err = await m.signInWithLink(email.trim().toLowerCase());
+      if (!err) {
+        setBusy(false);
+        setMsg({ tone: 'ok', text: 'Pronto! Abra o e-mail neste aparelho e toque no link: você entra direto, sem senha. 💛' });
+        return;
+      }
     } else if (mode === 'nova-senha') {
       err = await m.updatePassword(pass);
       if (!err) setMsg({ tone: 'ok', text: 'Senha nova salva! 💛' });
@@ -101,6 +108,7 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
     criar: 'Criar sua conta',
     esqueci: 'Esqueci minha senha',
     'nova-senha': 'Escolha uma senha nova',
+    link: 'Entrar sem senha',
   };
 
   return (
@@ -115,7 +123,8 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
             <input id="login-email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
         )}
-        {mode !== 'esqueci' && (
+        {mode === 'link' && <p className="muted small">Mandamos um link para o seu e-mail. Tocou nele, entrou.</p>}
+        {mode !== 'esqueci' && mode !== 'link' && (
           <label className="field">
             <span className="field-label">{mode === 'nova-senha' ? 'Senha nova' : 'Senha'}</span>
             <span className="login-pass">
@@ -126,7 +135,7 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
         )}
         {msg && <p className={msg.tone === 'erro' ? 'form-error' : 'login-ok'} role="alert">{msg.text}</p>}
         <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
-          {busy ? 'Um instante…' : mode === 'entrar' ? 'Entrar' : mode === 'criar' ? 'Criar conta' : mode === 'esqueci' ? 'Enviar link' : 'Salvar senha'}
+          {busy ? 'Um instante…' : mode === 'entrar' ? 'Entrar' : mode === 'criar' ? 'Criar conta' : mode === 'esqueci' || mode === 'link' ? 'Enviar link' : 'Salvar senha'}
         </button>
         <div className="login-links">
           {mode === 'entrar' && (
@@ -135,7 +144,8 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
               <button type="button" className="link" onClick={() => { setMode('criar'); setMsg(null); }}>Primeira vez? Criar conta</button>
             </>
           )}
-          {(mode === 'criar' || mode === 'esqueci') && <button type="button" className="link" onClick={() => { setMode('entrar'); setMsg(null); }}>Voltar para entrar</button>}
+          {mode === 'entrar' && <button type="button" className="link login-magic" onClick={() => { setMode('link'); setMsg(null); }}>✉️ Entrar com link no e-mail (sem senha)</button>}
+          {(mode === 'criar' || mode === 'esqueci' || mode === 'link') && <button type="button" className="link" onClick={() => { setMode('entrar'); setMsg(null); }}>Voltar para entrar</button>}
         </div>
         <p className="muted small login-note">Seus dados ficam guardados na sua conta, protegidos por senha. Ninguém mais consegue vê-los.</p>
       </motion.form>
