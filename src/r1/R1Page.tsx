@@ -223,7 +223,7 @@ function Boss({ date, name }: { date: string; name: string }) {
 
 // ── Mapa do ano ───────────────────────────────────────────────
 
-const PHASE_COL = ['var(--manteiga)', 'var(--rosa)', 'var(--azul-claro)', 'var(--manteiga)', 'var(--lilas)', 'var(--pessego)', 'var(--lima)'];
+const PHASE_COL = ['#fff3b0', '#f8c9f1', '#cfe4ff', '#ffe2c7', '#e9d8ff', '#ffd3d6', '#e4f4b0'];
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 function YearMap() {
@@ -234,10 +234,10 @@ function YearMap() {
   const end = PHASES[PHASES.length - 1][1];
   const totalDays = diffDays(end, start) + 1;
   const DX = 4.2; // px por dia
-  const PAD = 26;
+  const PAD = 48;
   const W = PAD * 2 + totalDays * DX;
-  const H = 210;
-  const mid = 128;
+  const H = 230;
+  const mid = 142;
   const xOf = (d: string) => PAD + Math.max(0, Math.min(totalDays, diffDays(d, start))) * DX;
   const yOf = (x: number) => mid + Math.sin((x - PAD) / 70) * 30;
   const todayX = xOf(t);
@@ -276,58 +276,90 @@ function YearMap() {
     <section className="r1x-sec r1x-year">
       <h2 className="r1x-h">🗺️ A estrada do ano <small>dia {Math.min(dayN, totalDays)} de {totalDays}</small></h2>
       <div className="r1x-ysum">
-        <span><b>{allD}</b>/{allT} Missões feitas</span>
-        <span><b>{weeks[wkNow]?.done ?? 0}</b>/{weeks[wkNow]?.total ?? 0} Nesta semana</span>
-        <span><b>{PROVAS.filter(([d]) => d < t).length}</b>/{PROVAS.length} Chefões vencidos</span>
-        <span><b>{Math.max(0, diffDays(end, t))}</b> Dias de estrada</span>
+        <span className="c1"><i>🛣️</i><b>{allD}<u>/{allT}</u></b>Missões feitas</span>
+        <span className="c2"><i>📅</i><b>{weeks[wkNow]?.done ?? 0}<u>/{weeks[wkNow]?.total ?? 0}</u></b>Nesta semana</span>
+        <span className="c3"><i>👑</i><b>{PROVAS.filter(([d]) => d < t).length}<u>/{PROVAS.length}</u></b>Chefões vencidos</span>
+        <span className="c4"><i>🏁</i><b>{Math.max(0, diffDays(end, t))}</b>Dias de estrada</span>
       </div>
       <div className="r1x-road" ref={box}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A estrada do ano, com as fases, as provas e onde você está">
+          <defs>
+            <linearGradient id="rdDone" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#f8c9f1" />
+              <stop offset="1" stopColor="#f38cb8" />
+            </linearGradient>
+            {PHASES.map((_, i) => (
+              <linearGradient key={i} id={`ph${i}`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor={PHASE_COL[i]} stopOpacity={i === cur ? 0.7 : 0.4} />
+                <stop offset="1" stopColor={PHASE_COL[i]} stopOpacity="0" />
+              </linearGradient>
+            ))}
+            <filter id="rdSh" x="-5%" y="-40%" width="110%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#2e4a7f" floodOpacity=".12" /></filter>
+            <filter id="pinSh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#2e4a7f" floodOpacity=".18" /></filter>
+          </defs>
           {PHASES.map(([a, b], i) => {
             const x1 = xOf(a), x2 = xOf(addDays(b, 1));
+            const st = phaseStats[i];
+            const lw = Math.min(x2 - x1 - 12, 150);
             return (
-              <g key={a}>
-                <rect x={x1} y={0} width={x2 - x1} height={H} fill={PHASE_COL[i]} opacity={i === cur ? 0.75 : 0.4} />
-                <text x={x1 + 8} y={22} className="ph-e">{PHASE_ART[i]}</text>
-                <text x={x1 + 34} y={20} className="ph-n">{PHASE_SHORT[i]}</text>
-                <text x={x1 + 34} y={34} className="ph-s">{phaseStats[i].done}/{phaseStats[i].total} temas</text>
+              <g key={a} className={`ph ${i === cur ? 'is-cur' : ''} ${b < t ? 'is-past' : ''}`}>
+                <rect x={x1} y={0} width={x2 - x1} height={H} fill={`url(#ph${i})`} />
+                {i > 0 && <line x1={x1} x2={x1} y1={8} y2={H - 26} className="ph-sep" />}
+                <g transform={`translate(${x1 + 8} 10)`} filter="url(#pinSh)">
+                  <rect width={lw} height={40} rx={14} className="ph-card" />
+                  <text x={10} y={25} className="ph-e">{PHASE_ART[i]}</text>
+                  <text x={34} y={18} className="ph-n">{PHASE_SHORT[i]}</text>
+                  <rect x={34} y={25} width={Math.max(20, lw - 46)} height={5} rx={2.5} className="ph-bt" />
+                  <rect x={34} y={25} width={Math.max(0, (lw - 46) * (st.total ? st.done / st.total : 0))} height={5} rx={2.5} className="ph-bf" />
+                </g>
               </g>
             );
           })}
-          {months.map((m) => (
-            <g key={m.x}><line x1={m.x} x2={m.x} y1={H - 18} y2={H - 10} className="mo-t" /><text x={m.x + 3} y={H - 6} className="mo">{m.l}</text></g>
-          ))}
-          <path d={path(PAD, W - PAD)} className="road-bg" />
-          <path d={path(PAD, W - PAD)} className="road-dash" />
-          <motion.path d={path(PAD, todayX)} className="road-done" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: 'easeInOut' }} />
+          {months.map((m) => <text key={m.x} x={m.x + 2} y={H - 8} className="mo">{m.l}</text>)}
+          <path d={path(PAD, W - PAD)} className="road-bg" filter="url(#rdSh)" />
+          <motion.path d={path(PAD, todayX)} className="road-done" stroke="url(#rdDone)" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: 'easeInOut' }} />
+          <path d={path(PAD, W - PAD)} className="road-mid" />
           {weeks.map((w) => {
             const x = xOf(addDays(w.d, 3));
             const f = w.total ? w.done / w.total : 0;
-            return w.total ? <circle key={w.i} cx={x} cy={yOf(x)} r={w.i === wkNow ? 7 : 5} className={`wk ${f === 1 ? 'full' : f > 0 ? 'half' : w.d + '' < t ? 'miss' : ''} ${w.i === wkNow ? 'now' : ''}`} /> : null;
+            if (!w.total) return null;
+            const y = yOf(x);
+            return f === 1 ? (
+              <g key={w.i} className="wk full"><circle cx={x} cy={y} r={6} /><path d={`M${x - 2.6} ${y} l1.8 1.9 l3.4 -3.6`} /></g>
+            ) : (
+              <circle key={w.i} cx={x} cy={y} r={f > 0 ? 4.5 : 3.2} className={`wk ${f > 0 ? 'half' : ''}`} />
+            );
           })}
           {PROVAS.map(([d, n, big]) => {
             const x = xOf(d), y = yOf(x);
             const past = d < t;
+            const up = big ? 44 : 34;
             return (
-              <g key={d} className={`boss ${past ? 'past' : ''} ${big ? 'big' : ''}`}>
+              <g key={d} className={`boss ${past ? 'past' : ''} ${big ? 'big' : ''}`} filter="url(#pinSh)">
                 <title>{`${n} · ${short(d)}`}</title>
-                <line x1={x} x2={x} y1={y - 6} y2={y - (big ? 40 : 30)} />
-                <text x={x} y={y - (big ? 42 : 32)} textAnchor="middle">{past ? '✅' : big ? '👑' : '🚩'}</text>
+                <line x1={x} x2={x} y1={y - 8} y2={y - up + (big ? 13 : 10)} />
+                <circle cx={x} cy={y - up} r={big ? 13 : 10} />
+                <text x={x} y={y - up + (big ? 5 : 4)} textAnchor="middle">{past ? '✓' : big ? '👑' : '🚩'}</text>
               </g>
             );
           })}
           <g className="me" transform={`translate(${todayX} ${yOf(todayX)})`}>
+            <circle r="16" className="me-pulse" />
             <g className="me-bob">
-              <circle r="13" className="me-c" />
-              <text y="5" textAnchor="middle">🚗</text>
-              <rect x="-22" y="-38" width="44" height="17" rx="8" className="me-tag" />
-              <text y="-26" textAnchor="middle" className="me-l">Você</text>
+              <path d="M0 6 C-9 -4 -13 -10 -13 -17 A13 13 0 1 1 13 -17 C13 -10 9 -4 0 6Z" className="me-pin" />
+              <path d="M0 -12 C-2 -15 -7 -15 -7 -19.5 C-7 -22.5 -3 -24 0 -20.8 C3 -24 7 -22.5 7 -19.5 C7 -15 2 -15 0 -12Z" fill="#fff" />
+              <rect x="-30" y="-52" width="60" height="18" rx="9" className="me-tag" />
+              <text y="-39.5" textAnchor="middle" className="me-l">Você · {short(t)}</text>
             </g>
           </g>
-          <text x={W - PAD} y={yOf(W - PAD) - 18} textAnchor="end" className="goal">🏁 R1 Otorrino</text>
+          <g transform={`translate(${W - PAD} ${yOf(W - PAD)})`} filter="url(#pinSh)">
+            <circle r="15" className="goal-c" />
+            <text y="5" textAnchor="middle" className="goal-e">🏁</text>
+            <text y="32" textAnchor="middle" className="goal">R1 Otorrino</text>
+          </g>
         </svg>
       </div>
-      <div className="r1x-legend"><span><i className="wk full" />Semana feita</span><span><i className="wk half" />Pela metade</span><span><i className="wk" />Por vir</span><span>🚩 Simulado · 👑 Prova grande</span></div>
+      <div className="r1x-legend"><span><i className="full">✓</i>Semana feita</span><span><i className="half" />Pela metade</span><span><i />Por vir</span><span><i className="pin">🚩</i>Simulado</span><span><i className="pin">👑</i>Prova grande</span></div>
       <button className="btn btn-quiet btn-sm" onClick={() => { play('pop'); setOpen(!open); }}>{open ? 'Esconder as semanas' : 'Ver as semanas do plano'}</button>
       {open && <Weeks />}
     </section>

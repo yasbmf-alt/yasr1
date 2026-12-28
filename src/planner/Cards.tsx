@@ -87,11 +87,11 @@ function BigCard({ m, onOpen }: { m: Mission; onOpen: () => void }) {
     <button className={`cv-card ${done ? 'is-done' : ''} ${m.scheduledDate === t ? 'is-today' : ''}`} style={{ ['--c' as string]: look.c, ['--k' as string]: look.k }} onClick={() => { play('pop'); onOpen(); }}>
       <span className="cv-top">
         {look.num && <span className="num">{String(look.num).padStart(2, '0')}</span>}
-        </span>
+          <span className="cv-dots">{Array.from({ length: Math.min(items, 10) }, (_, i) => <i key={i} className={i < Math.round((got / Math.max(1, items)) * Math.min(items, 10)) ? 'on' : ''} />)}</span>
+      </span>
       <b>{look.title}</b>
       <span className="chip">{look.chipIcon && <PlanIcon name={look.chipIcon} size={13} />} {look.chip}</span>
       <span className="cv-st">{status}</span>
-      <span className="cv-bar" style={{ ['--p' as string]: `${(got / Math.max(1, items)) * 100}%` }} aria-label={`${got} de ${items}`}><i /></span>
       <span className="art" aria-hidden="true">{look.icon ? <PlanIcon name={look.icon} size={70} /> : <span className="emo">{look.emoji}</span>}</span>
     </button>
   );
