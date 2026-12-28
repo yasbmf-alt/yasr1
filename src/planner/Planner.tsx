@@ -74,7 +74,6 @@ export function Planner({ onOpen }: { onOpen: (missionId: string) => void }) {
         <HoursClock />
         <QuestionTicket />
       </div>
-      <SimPill />
       <Notebook onOpen={onOpen} />
     </div>
   );
@@ -83,10 +82,8 @@ export function Planner({ onOpen }: { onOpen: (missionId: string) => void }) {
 // ── Agora ─────────────────────────────────────────────────────
 
 function NowCard({ onOpen }: { onOpen: (id: string) => void }) {
-  const { data, snapshot } = useStore();
+  const { data } = useStore();
   const now = useNow();
-  const move = useMove();
-  const [caderno, setCaderno] = useState<string | null>(null);
   if (!now) {
     return (
       <section className="pl-now is-empty">
@@ -102,10 +99,8 @@ function NowCard({ onOpen }: { onOpen: (id: string) => void }) {
   const th = look.theme;
   const checked = th ? checkedOf(th, topic).length : m.activities.filter((a) => a.done).length;
   const total = th ? th.it.length : m.activities.length;
-  const url = topic?.aulaUrl || th?.md;
   const d = m.scheduledDate!;
   const label = when === 'hoje' ? `AGORA · ${weekdayOf(d).toUpperCase()} ${fromKey(d).getDate()}` : `PRÓXIMO · ${weekdayOf(d).toUpperCase()} ${fromKey(d).getDate()}`;
-  const pdfs = topic?.pdfs?.length ?? 0;
   return (
     <section className="pl-now" style={{ ['--c' as string]: look.c, ['--k' as string]: look.k }}>
       <small>{label}</small>
@@ -121,22 +116,12 @@ function NowCard({ onOpen }: { onOpen: (id: string) => void }) {
           {Array.from({ length: Math.min(total, 12) }, (_, i) => <i key={i} className={i < Math.round((checked / total) * Math.min(total, 12)) ? 'on' : ''} />)}
         </div>
       )}
-      <div className="pl-acts">
-        {url ? (
-          <a className="pl-med" href={url} target="_blank" rel="noopener noreferrer" onClick={() => play('pop')}>▶ Aula Medway</a>
-        ) : (
-          <button className="pl-med" onClick={() => onOpen(m.id)}>Abrir o tema</button>
-        )}
-        {th && (
-          <button className="pl-cad" onClick={() => setCaderno(th.k)} aria-label="Cadernos do tema">
-            📒{pdfs > 0 && <em>{pdfs}</em>}
-          </button>
-        )}
+      <div className="pl-steps">
+        {m.activities.map((a) => (
+          <span key={a.id} className={a.done ? 'on' : ''}>{a.done ? '✓ ' : ''}{stepLabel(a.type, a.label).replace(/^\S+ /, '')}</span>
+        ))}
+        <button className="pl-open" onClick={() => onOpen(m.id)}>abrir ›</button>
       </div>
-      {when === 'hoje' && m.kind === 'medway' && (
-        <button className="pl-nodeu" onClick={() => move(m, nextFreeDay(snapshot(), today()))}>não deu hoje → passar para o próximo dia livre</button>
-      )}
-      <Caderno k={caderno} onClose={() => setCaderno(null)} />
     </section>
   );
 }
@@ -179,8 +164,9 @@ function HoursClock() {
       </svg>
       <div className="pl-clock-in"><b>{min ? fmtHM(min) : '0h'}</b><span>de {fmtHM(goal)}</span></div>
       <div className="pl-pills">
-        <button onClick={(e) => add(30, e.currentTarget)}>+30</button>
+        {[5, 10, 15, 30].map((n) => <button key={n} onClick={(e) => add(n, e.currentTarget)}>+{n}</button>)}
         <button className="b" onClick={(e) => add(60, e.currentTarget)}>+1h</button>
+        <button className="b" onClick={(e) => add(120, e.currentTarget)}>+2h</button>
       </div>
     </section>
   );
@@ -194,6 +180,14 @@ function QuestionTicket() {
   const now = useNow();
   const [ask, setAsk] = useState<number | null>(null);
   const [right, setRight] = useState('');
+  const [torn, setTorn] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
+  const tear = (n: number) => {
+    play('paper');
+    setTorn(n);
+    setTimeout(() => setAsk(n), 380);
+    setTimeout(() => { setTorn(null); setTick((x) => x + 1); }, 900);
+  };
   const t = today();
   const todays = data.sessions.filter((s) => s.date === t && s.questions && s.type !== 'flashcards');
   const q = todays.reduce((a, s) => a + (s.questions ?? 0), 0);
@@ -218,8 +212,21 @@ function QuestionTicket() {
       <b>{q}<u> / {target}</u></b>
       <span className="acc">{q ? `${Math.round((c / q) * 100)}% de acerto` : 'destaque um pedacinho ↓'}</span>
       <div className="pl-perf">
-        {[10, 20, 30].map((n) => (
-          <motion.button key={n} whileTap={{ y: 6, rotate: n === 20 ? 0 : n === 10 ? -6 : 6 }} onClick={() => { play('paper'); setAsk(n); }}>+{n}</motion.button>
+        {[10, 20, 30].map((n, i) => (
+          <span key={n} className={`pl-stub-slot ${torn === n ? 'is-torn' : ''}`}>
+            <AnimatePresence>
+              {torn !== n && (
+                <motion.button
+                  key={`${n}-${tick}`}
+                  className="pl-stub"
+                  initial={{ y: -14, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1, rotate: 0 }}
+                  exit={{ y: [0, -6, 110], x: [0, (i - 1 || 1) * -4, (i - 1 || 1) * 30], rotate: [0, (i - 1 || 1) * -12, (i - 1 || 1) * 35], opacity: [1, 1, 0], transition: { duration: 0.7, times: [0, 0.2, 1], ease: 'easeIn' } }}
+                  onClick={() => tear(n)}
+                >+{n}</motion.button>
+              )}
+            </AnimatePresence>
+          </span>
         ))}
       </div>
       <Modal open={ask != null} onClose={() => setAsk(null)} title={`✍️ ${ask ?? ''} questões`}>
@@ -236,28 +243,6 @@ function QuestionTicket() {
         </form>
       </Modal>
     </section>
-  );
-}
-
-// ── Simulado ──────────────────────────────────────────────────
-
-function SimPill() {
-  const { data } = useStore();
-  const ui = useUI();
-  const t = today();
-  const next = useMemo(() => {
-    for (let i = 0; i < 21; i++) {
-      const k = addDays(t, i);
-      if (dayInfo(data, k).simulado) return k;
-    }
-    return null;
-  }, [data, t]);
-  const dow = next ? fromKey(next).getDay() : 1;
-  const when = !next ? null : next === t ? 'hoje' : next === addDays(t, 1) ? 'amanhã' : `${dow === 0 || dow === 6 ? 'no' : 'na'} ${weekdayOf(next).toLowerCase()} ${fromKey(next).getDate()}`;
-  return (
-    <button className="pl-sim" onClick={() => { play('pop'); ui.go('simulados'); }}>
-      <i>📝</i>fazer simulado {when && <small>· próximo {when}</small>} <span aria-hidden="true">→</span>
-    </button>
   );
 }
 

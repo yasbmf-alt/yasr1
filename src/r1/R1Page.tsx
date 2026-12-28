@@ -9,7 +9,7 @@ import type { Area } from '../types';
 import { addDays, diffDays, fmtRange, today } from '../logic/dates';
 import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
-import { Checklist, MedwayButton } from './Checklist';
+import { Checklist } from './Checklist';
 import { PlanIcon } from './PlanIcon';
 import { BookPdfs } from '../components/BookPdfs';
 import {
@@ -47,6 +47,7 @@ const levelOf = (pts: number) => {
 };
 const PHASE_ART = ['🏖️', '🌸', '🩺', '🌴', '🔁', '🧸', '🏆'];
 const PHASE_SHORT = ['Férias', 'Internato GO', 'Clínica + Pedi', 'Férias de julho', 'Revisão geral', 'Pediatria', 'Reta final'];
+const RANK = new Map([...themeByKey.values()].sort((a, b) => b.p - a.p || b.i - a.i).map((t, i) => [t.k, i + 1]));
 const short = (k: string) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))}`;
 
 export default function R1Page() {
@@ -63,33 +64,25 @@ export default function R1Page() {
 
   return (
     <div className="page page-r1 r1x">
-      <header className="r1x-hero">
-        <p className="r1x-ey">Projeto Yas R1 · 2027</p>
-        <h1>Rumo à R1<br />de Otorrino</h1>
-        <p className="r1x-sub">{boss ? `${diffDays(boss[0], t)} dias até o próximo chefão ✨` : 'a jornada do ano ✨'}</p>
-        <svg className="r1x-mtn" viewBox="0 0 170 120" aria-hidden="true">
-          <path d="M0 120 L55 40 L80 70 L115 15 L170 120Z" fill="#f8c9f1" opacity=".35" />
-          <path d="M20 120 L70 60 L95 88 L125 45 L170 120Z" fill="#cfe4ff" opacity=".45" />
-          <path d="M115 15 l0-14 l14 6 l-14 6" fill="#d9ee76" />
-          <path d="M28 118 C60 100 70 95 85 88 S110 60 115 22" stroke="#fff" strokeWidth="3" strokeDasharray="4 6" fill="none" />
-          <circle cx={28 + 87 * Math.min(1, pts / MAX_PTS)} cy={118 - 96 * Math.min(1, pts / MAX_PTS)} r="6" fill="#f38cb8" stroke="#fff" strokeWidth="2" />
-        </svg>
-        <div className="r1x-lvl">
+      <header className="r1x-hero r1x-hero2">
+        <span className="r1x-spark s1">✦</span><span className="r1x-spark s2">✧</span><span className="r1x-spark s3">✦</span>
+        <div className="r1x-top">
           <motion.div className="r1x-badge" key={lv.n} initial={{ scale: 0.4, rotate: -30 }} animate={{ scale: 1, rotate: -6 }}>{lv.n}</motion.div>
           <div className="r1x-xp">
             <b>{lv.name}</b>
-            <div className="r1x-bar"><i style={{ width: `${Math.min(100, ((pts - lv.from) / Math.max(1, lv.to - lv.from)) * 100)}%` }} /></div>
+            <div className="r1x-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, ((pts - lv.from) / Math.max(1, lv.to - lv.from)) * 100)}%` }} transition={{ duration: 1.2, ease: 'easeOut' }} /></div>
             <small>{pts} pontos{lv.next ? ` · faltam ${lv.to - pts} para ${lv.next}` : ' · nível máximo!'}</small>
           </div>
+          <div className="r1x-stats">
+            <div><b>{rows.filter(isGot).length}</b>figurinhas</div>
+            <div><b>{pc(sum.psuPct)}</b>do PSU</div>
+            <div><b>{sum.accuracy == null ? '—' : pc(sum.accuracy)}</b>acertos</div>
+          </div>
         </div>
-        <div className="r1x-stats">
-          <div><b>{rows.filter(isGot).length}</b>figurinhas</div>
-          <div><b>{pc(sum.psuPct)}</b>do PSU</div>
-          <div><b>{sum.accuracy == null ? '—' : pc(sum.accuracy)}</b>acertos</div>
-        </div>
+        <Affirmation />
       </header>
 
-      <TodayCard byKey={byKey} onOpen={setSheet} onCaderno={setCaderno} />
+      <TodayCard byKey={byKey} onOpen={setSheet} />
       {boss && <Boss date={boss[0]} name={boss[1]} />}
       <YearMap />
       <Album rows={rows} onOpen={setSheet} />
@@ -135,7 +128,42 @@ export function Caderno({ k, onClose }: { k: string | null; onClose: () => void 
 
 // ── Carta do dia ──────────────────────────────────────────────
 
-function TodayCard({ byKey, onOpen, onCaderno }: { byKey: Map<string, ThemeRow>; onOpen: (k: string) => void; onCaderno: (k: string) => void }) {
+const AFFIRM = [
+  'Eu sou capaz de gabaritar essa prova.',
+  'Eu vou ser R1 de Otorrino.',
+  'Cada questão que eu faço me deixa mais perto.',
+  'Eu aprendo rápido e lembro na hora certa.',
+  'Eu mereço essa vaga e estou construindo ela.',
+  'Meu cérebro adora anatomia, e anatomia me adora.',
+  'Errar hoje é acertar no dia da prova.',
+  'Eu sou constante, mesmo nos dias difíceis.',
+  'Eu confio no meu plano e no meu ritmo.',
+  'No dia da prova eu vou estar calma e afiada.',
+  'Eu já sei muito mais do que ontem.',
+  'Mais de 90 acertos: é para mim.',
+  'Eu termino o que começo.',
+  'Estudar comigo mesma é o meu superpoder.',
+];
+
+function Affirmation() {
+  const [i, setI] = useState(() => Math.floor(Math.random() * AFFIRM.length));
+  React.useEffect(() => {
+    const id = setInterval(() => setI((x) => (x + 1) % AFFIRM.length), 9000);
+    return () => clearInterval(id);
+  }, [i]);
+  return (
+    <button className="r1x-aff" onClick={() => { play('pop'); setI((x) => (x + 1) % AFFIRM.length); }} aria-live="polite" title="Toque para a próxima">
+      <AnimatePresence mode="wait">
+        <motion.span key={i} initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }} transition={{ duration: 0.45 }}>
+          “{AFFIRM[i]}”
+        </motion.span>
+      </AnimatePresence>
+      <small>toque para outra ✨</small>
+    </button>
+  );
+}
+
+function TodayCard({ byKey, onOpen }: { byKey: Map<string, ThemeRow>; onOpen: (k: string) => void }) {
   const { data } = useStore();
   const ui = useUI();
   const t = today();
@@ -161,13 +189,19 @@ function TodayCard({ byKey, onOpen, onCaderno }: { byKey: Map<string, ThemeRow>;
           <span className="r1x-chips"><span>{th.e}</span><span className="hot">cai {th.p} no PSU</span>{isRare(th) && <span className="rare">★ rara</span>}</span>
         </span>
       </button>
+      {r && (
+        <div className="r1x-mini">
+          <span><b>{r.done}/{th.it.length}</b>itens</span>
+          <span><b>{r.questions}</b>questões</span>
+          <span><b>{r.questions ? pc(r.correct / r.questions) : '—'}</b>acerto</span>
+          <span className={isGot(r) ? 'ok' : ''}><b>{isGot(r) ? '🎴' : `${RANK.get(k)}º`}</b>{isGot(r) ? 'colada!' : 'no ranking'}</span>
+        </div>
+      )}
       <Checklist theme={th} />
-      <div className="r1x-go">
-        {mission ? <button className="btn btn-primary" onClick={() => ui.openMission(mission.id)}>▶ Estudar agora</button> : <button className="btn btn-primary" onClick={() => onOpen(k)}>Ver o tema</button>}
-        <MedwayButton theme={th} />
-        <button className="btn btn-secondary" onClick={() => onCaderno(k)}>📒 Caderno{(r?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${r!.topic!.pdfs!.length}` : ''}</button>
+      <div className="r1x-foot">
+        <span>{r && !isGot(r) ? `🎴 ${needs(r)}` : `+${isRare(th) ? 20 : 10} pontos por item`}</span>
+        {mission && <button className="r1x-link" onClick={() => ui.openMission(mission.id)}>abrir missão ›</button>}
       </div>
-      <p className="r1x-pts">+{isRare(th) ? 20 : 10} pontos por item · figurinha ao completar!</p>
     </section>
   );
 }
@@ -189,36 +223,111 @@ function Boss({ date, name }: { date: string; name: string }) {
 
 // ── Mapa do ano ───────────────────────────────────────────────
 
+const PHASE_COL = ['var(--manteiga)', 'var(--rosa)', 'var(--azul-claro)', 'var(--manteiga)', 'var(--lilas)', 'var(--pessego)', 'var(--lima)'];
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
 function YearMap() {
+  const { data } = useStore();
   const t = today();
   const [open, setOpen] = useState(false);
+  const start = PHASES[0][0];
+  const end = PHASES[PHASES.length - 1][1];
+  const totalDays = diffDays(end, start) + 1;
+  const DX = 4.2; // px por dia
+  const PAD = 26;
+  const W = PAD * 2 + totalDays * DX;
+  const H = 210;
+  const mid = 128;
+  const xOf = (d: string) => PAD + Math.max(0, Math.min(totalDays, diffDays(d, start))) * DX;
+  const yOf = (x: number) => mid + Math.sin((x - PAD) / 70) * 30;
+  const todayX = xOf(t);
+  const path = (from: number, to: number) => {
+    let d = '';
+    for (let x = from; x <= to; x += 6) d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${yOf(x).toFixed(1)}`;
+    return d + `L${to.toFixed(1)} ${yOf(to).toFixed(1)}`;
+  };
   const cur = Math.max(0, PHASES.findIndex(([a, b]) => a <= t && b >= t));
+  // semanas: quanto do plano foi feito
+  const weeks = useMemo(() => {
+    const n = Math.ceil(totalDays / 7);
+    const w = Array.from({ length: n }, (_, i) => ({ i, d: addDays(start, i * 7), total: 0, done: 0 }));
+    for (const m of data.missions) {
+      if (m.plan !== 'r1' || !m.scheduledDate || m.kind === 'simulado') continue;
+      const i = Math.floor(diffDays(m.scheduledDate, start) / 7);
+      if (!w[i]) continue;
+      w[i].total++;
+      if (missionProgress(m).complete) w[i].done++;
+    }
+    return w;
+  }, [data.missions, start, totalDays]);
+  const phaseStats = PHASES.map(([a, b]) => {
+    const ws = weeks.filter((w) => w.d >= addDays(a, -6) && w.d <= b);
+    return { total: ws.reduce((x, w) => x + w.total, 0), done: ws.reduce((x, w) => x + w.done, 0) };
+  });
+  const allT = weeks.reduce((x, w) => x + w.total, 0);
+  const allD = weeks.reduce((x, w) => x + w.done, 0);
+  const dayN = Math.max(1, diffDays(t, start) + 1);
+  const wkNow = Math.floor(diffDays(t, start) / 7);
   const box = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    const el = box.current?.querySelector<HTMLElement>('.is-here');
-    if (el && box.current) box.current.scrollLeft = el.offsetLeft - 16;
-  }, []);
-  const [a, b] = PHASES[cur];
-  const weeks = Math.max(1, Math.ceil((diffDays(b, a) + 1) / 7));
-  const wk = Math.max(1, Math.min(weeks, Math.floor(diffDays(t, a) / 7) + 1));
+  React.useEffect(() => { if (box.current) box.current.scrollLeft = Math.max(0, todayX - 90); }, [todayX]);
+  const months: { x: number; l: string }[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) if (d.endsWith('-01')) months.push({ x: xOf(d), l: MES[Number(d.slice(5, 7)) - 1] });
   return (
-    <section className="r1x-sec">
-      <h2 className="r1x-h">🗺️ Mapa do ano <small>fase {cur + 1} de {PHASES.length}</small></h2>
-      <div className="r1x-isles" ref={box}>
-        {PHASES.map(([s, e, n], i) => (
-          <div key={s} className={`r1x-isle ${i === cur ? 'is-here' : ''} ${e < t ? 'is-past' : ''}`} title={n}>
-            {i === cur && <em>você está aqui</em>}
-            <span className="e">{PHASE_ART[i] ?? '⭐'}</span>
-            <b>{PHASE_SHORT[i] ?? n}</b>
-            <small>{short(s)} – {short(e)}</small>
-            {e < t && <span className="ok">✓</span>}
-          </div>
-        ))}
+    <section className="r1x-sec r1x-year">
+      <h2 className="r1x-h">🗺️ A estrada do ano <small>dia {Math.min(dayN, totalDays)} de {totalDays}</small></h2>
+      <div className="r1x-ysum">
+        <span><b>{allD}</b>/{allT} missões feitas</span>
+        <span><b>{weeks[wkNow]?.done ?? 0}</b>/{weeks[wkNow]?.total ?? 0} nesta semana</span>
+        <span><b>{PROVAS.filter(([d]) => d < t).length}</b>/{PROVAS.length} chefões vencidos</span>
+        <span><b>{Math.max(0, diffDays(end, t))}</b> dias de estrada</span>
       </div>
-      <div className="r1x-dots">
-        {Array.from({ length: weeks }, (_, i) => <i key={i} className={i + 1 < wk ? 'on' : i + 1 === wk ? 'now' : ''} />)}
-        <span>semana {wk} de {weeks} · {PHASES[cur][2]}</span>
+      <div className="r1x-road" ref={box}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A estrada do ano, com as fases, as provas e onde você está">
+          {PHASES.map(([a, b], i) => {
+            const x1 = xOf(a), x2 = xOf(addDays(b, 1));
+            return (
+              <g key={a}>
+                <rect x={x1} y={0} width={x2 - x1} height={H} fill={PHASE_COL[i]} opacity={i === cur ? 0.75 : 0.4} />
+                <text x={x1 + 8} y={22} className="ph-e">{PHASE_ART[i]}</text>
+                <text x={x1 + 34} y={20} className="ph-n">{PHASE_SHORT[i]}</text>
+                <text x={x1 + 34} y={34} className="ph-s">{phaseStats[i].done}/{phaseStats[i].total} temas</text>
+              </g>
+            );
+          })}
+          {months.map((m) => (
+            <g key={m.x}><line x1={m.x} x2={m.x} y1={H - 18} y2={H - 10} className="mo-t" /><text x={m.x + 3} y={H - 6} className="mo">{m.l}</text></g>
+          ))}
+          <path d={path(PAD, W - PAD)} className="road-bg" />
+          <path d={path(PAD, W - PAD)} className="road-dash" />
+          <motion.path d={path(PAD, todayX)} className="road-done" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: 'easeInOut' }} />
+          {weeks.map((w) => {
+            const x = xOf(addDays(w.d, 3));
+            const f = w.total ? w.done / w.total : 0;
+            return w.total ? <circle key={w.i} cx={x} cy={yOf(x)} r={w.i === wkNow ? 7 : 5} className={`wk ${f === 1 ? 'full' : f > 0 ? 'half' : w.d + '' < t ? 'miss' : ''} ${w.i === wkNow ? 'now' : ''}`} /> : null;
+          })}
+          {PROVAS.map(([d, n, big]) => {
+            const x = xOf(d), y = yOf(x);
+            const past = d < t;
+            return (
+              <g key={d} className={`boss ${past ? 'past' : ''} ${big ? 'big' : ''}`}>
+                <title>{`${n} · ${short(d)}`}</title>
+                <line x1={x} x2={x} y1={y - 6} y2={y - (big ? 40 : 30)} />
+                <text x={x} y={y - (big ? 42 : 32)} textAnchor="middle">{past ? '✅' : big ? '👑' : '🚩'}</text>
+              </g>
+            );
+          })}
+          <g className="me" transform={`translate(${todayX} ${yOf(todayX)})`}>
+            <g className="me-bob">
+              <circle r="13" className="me-c" />
+              <text y="5" textAnchor="middle">🚗</text>
+              <rect x="-22" y="-38" width="44" height="17" rx="8" className="me-tag" />
+              <text y="-26" textAnchor="middle" className="me-l">você</text>
+            </g>
+          </g>
+          <text x={W - PAD} y={yOf(W - PAD) - 18} textAnchor="end" className="goal">🏁 R1 Otorrino</text>
+        </svg>
       </div>
+      <div className="r1x-legend"><span><i className="wk full" />semana feita</span><span><i className="wk half" />pela metade</span><span><i className="wk" />por vir</span><span>🚩 simulado · 👑 prova grande</span></div>
       <button className="btn btn-quiet btn-sm" onClick={() => { play('pop'); setOpen(!open); }}>{open ? 'Esconder as semanas' : 'Ver as semanas do plano'}</button>
       {open && <Weeks />}
     </section>
@@ -274,6 +383,9 @@ function Album({ rows, onOpen }: { rows: ThemeRow[]; onOpen: (k: string) => void
 function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: ThemeRow; onClose: () => void; onCaderno: (k: string) => void }) {
   const th = k ? themeByKey.get(k) : undefined;
   const sp = th ? specOf.get(th.e) : undefined;
+  const maxP = Math.max(...[...themeByKey.values()].map((x) => x.p));
+  const acc = row && row.questions ? row.correct / row.questions : null;
+  const R = 26, C = 2 * Math.PI * R;
   return (
     <Modal open={!!th} onClose={onClose} title={th?.n ?? ''}>
       {th && sp && (
@@ -282,17 +394,39 @@ function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: Th
             <span className="r1x-tic"><PlanIcon name={th.ic} size={34} /></span>
             <div className="r1x-chips">
               <span>{th.e}</span>
-              <span className="hot">PSU {th.p} · {share(th.p, TOTAL_PSU)}</span>
-              <span>INEP {th.i}</span>
               {isRare(th) && <span className="rare">★ rara</span>}
               {th.m ? <span>prioritário Medway</span> : null}
             </div>
           </div>
-          {row && <p className={`r1x-need ${isGot(row) ? 'is-ok' : ''}`}>{isGot(row) ? '🎴 Figurinha colada!' : `🎴 ${needs(row)}`}{row.questions > 0 ? ` · ${row.correct}/${row.questions} certas` : ''}</p>}
-          <MedwayButton theme={th} />
+          <div className="r1x-tiles">
+            <div className="r1x-tile big">
+              <small>no ranking do PSU</small>
+              <b>{RANK.get(th.k)}º<u> de {themeByKey.size}</u></b>
+              <span className="r1x-meter"><motion.i initial={{ width: 0 }} animate={{ width: `${(th.p / maxP) * 100}%` }} transition={{ duration: 0.8 }} /></span>
+              <small>{th.p} questões · {share(th.p, TOTAL_PSU)} da prova · INEP {th.i}</small>
+            </div>
+            <div className="r1x-tile ring">
+              <span className="ring-w"><svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r={R} fill="none" stroke="color-mix(in srgb, var(--k) 15%, transparent)" strokeWidth="8" />
+                <motion.circle cx="32" cy="32" r={R} fill="none" stroke="var(--k)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${C} ${C}`} transform="rotate(-90 32 32)" initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - (acc ?? 0)) }} transition={{ duration: 1 }} />
+              </svg>
+              <b>{acc == null ? '—' : pc(acc)}</b></span>
+              <small>{row?.questions ? `${row.correct}/${row.questions} certas` : 'sem questões ainda'}</small>
+            </div>
+            <div className="r1x-tile">
+              <small>checklist</small>
+              <b>{row?.done ?? 0}<u>/{th.it.length}</u></b>
+              <span className="r1x-steps">{th.it.map((x, i) => <i key={x} className={i < (row?.done ?? 0) ? 'on' : ''} />)}</span>
+            </div>
+            <div className={`r1x-tile ${row && isGot(row) ? 'got' : ''}`}>
+              <small>figurinha</small>
+              <b>{row && isGot(row) ? '🎴' : '🔒'}</b>
+              <small>{row ? (isGot(row) ? 'colada!' : needs(row)) : ''}</small>
+            </div>
+          </div>
           <Checklist theme={th} />
           {row && <ThemeLinks r={row} />}
-          <button className="btn btn-secondary" onClick={() => onCaderno(th.k)}>📒 Cadernos deste tema{(row?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${row!.topic!.pdfs!.length}` : ''}</button>
+          <button className="btn btn-quiet btn-sm" onClick={() => onCaderno(th.k)}>📒 Cadernos deste tema{(row?.topic?.pdfs?.length ?? 0) > 0 ? ` · ${row!.topic!.pdfs!.length}` : ''}</button>
         </div>
       )}
     </Modal>

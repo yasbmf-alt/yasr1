@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Icon } from './Icon';
@@ -319,7 +320,7 @@ export function Modal({ open, onClose, title, children, wide }: {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [open, onClose]);
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
@@ -344,7 +345,8 @@ export function Modal({ open, onClose, title, children, wide }: {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

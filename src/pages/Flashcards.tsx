@@ -143,8 +143,8 @@ export function Flashcards() {
           <header className="ag-head fc-head">
             <h1 className="h1 fc-title"><motion.img src={fcIcon} alt="" className="fc-icon" whileHover={{ rotate: -10, scale: 1.08 }} /> Flashcards</h1>
             <div className="btn-row wrap">
-              <button className="btn btn-quiet" onClick={() => setImporting('any')}><Icon name="upload" size={17} /> Importar CSV ou JSON</button>
-              <button className="btn btn-primary" onClick={() => setNewDeck(true)}><Icon name="plus" size={18} /> Novo baralho</button>
+              <button className="btn btn-quiet btn-sm" onClick={() => setImporting('any')}><Icon name="upload" size={15} /> Importar</button>
+              <button className="btn btn-quiet btn-sm" onClick={() => setNewDeck(true)}><Icon name="plus" size={15} /> Baralho</button>
             </div>
           </header>
           {data.cards.length > 0 && (
@@ -153,6 +153,10 @@ export function Flashcards() {
               onDue={() => start({ title: 'Revisar pendentes', ids: turboPick(data.cards, 'revisoes', null), kind: 'revisoes' })}
               onErrors={() => start({ title: 'Treinar erros', ids: mistakesQueue(data.cards), kind: 'erros' })}
               onTurbo={() => setTurbo(true)}
+              onToday={() => {
+                const ids = [...turboPick(data.cards, 'revisoes', null), ...mistakesQueue(data.cards), ...turboPick(data.cards, 'novos', null).slice(0, data.settings.flashNewPerDay ?? 21)];
+                start({ title: 'Pilha de hoje', ids, kind: 'dia' });
+              }}
               onResume={resume}
               studying={!!plan}
             />
@@ -220,88 +224,79 @@ const answeredTodayCount = (cards: Flashcard[]) => {
   return cards.reduce((n, c) => n + (c.log ?? []).filter((r) => toKey(new Date(r.at)) === t).length, 0);
 };
 
-function StudyHub({ onNew, onDue, onErrors, onTurbo, onResume, studying }: { onNew: () => void; onDue: () => void; onErrors: () => void; onTurbo: () => void; onResume: () => void; studying: boolean }) {
+function StudyHub({ onNew, onDue, onErrors, onTurbo, onToday, onResume, studying }: { onNew: () => void; onDue: () => void; onErrors: () => void; onTurbo: () => void; onToday: () => void; onResume: () => void; studying: boolean }) {
   const { data, saveSettings } = useStore();
   const goal = data.settings.flashGoal ?? DAILY_GOAL;
   const nNew = countNew(data.cards);
   const nDue = countDue(data.cards);
-  const nLate = countOverdue(data.cards);
   const nErr = mistakesQueue(data.cards).length;
   const doneToday = answeredTodayCount(data.cards);
   const saved = studying ? null : loadSession();
   const left = saved ? saved.plan.ids.filter((x) => !saved.done.includes(x) && data.cards.some((c) => c.id === x)).length : 0;
-  const [dealing, setDealing] = useState<string | null>(null);
-  const piles = [
-    { id: 'new', n: nNew, title: 'Novos', sub: 'nunca vistos', emoji: '🌱', cls: 'p-new', on: onNew },
-    { id: 'due', n: nDue, title: 'Revisar', sub: nLate ? `${nLate} atrasado${nLate > 1 ? 's' : ''}` : 'pendentes', emoji: '⏳', cls: 'p-due', on: onDue },
-    { id: 'err', n: nErr, title: 'Erros', sub: 'para treinar', emoji: '🎯', cls: 'p-err', on: onErrors },
-  ];
-  // a carta de cima "sai voando" e a sessão começa
-  const deal = (id: string, on: () => void) => {
-    if (dealing) return;
-    setDealing(id);
-    play('flip');
-    setTimeout(() => {
-      setDealing(null);
-      on();
-    }, 380);
-  };
+  const [dealing, setDealing] = useState(false);
+  const newCap = Math.min(nNew, data.settings.flashNewPerDay ?? 21);
+  const total = nDue + nErr + newCap;
   const hit = doneToday >= goal;
+  // streak e lembrança em uma linha só
+  const logs = data.cards.flatMap((c) => c.log ?? []);
+  const days = new Set(logs.map((r) => toKey(new Date(r.at))));
+  let streak = 0;
+  for (let d = days.has(today()) ? today() : addDays(today(), -1); days.has(d); d = addDays(d, -1)) streak++;
+  const go = () => {
+    if (dealing || !total) return;
+    setDealing(true);
+    play('flip');
+    setTimeout(() => { setDealing(false); onToday(); }, 420);
+  };
+  const opts = [
+    { e: '⏳', l: 'só revisar', n: nDue, on: onDue },
+    { e: '🎯', l: 'só erros', n: nErr, on: onErrors },
+    { e: '🌱', l: 'só novos', n: nNew, on: onNew },
+  ];
   return (
-    <section className="dhub">
-      <div className="dhub-top">
-        <h2 className="dhub-t">O que vamos estudar?</h2>
-        <div className={`dhub-goal ${hit ? 'is-hit' : ''}`} title="Meta diária: só um incentivo, nunca um limite">
-          <HoursJar minutes={doneToday} goal={goal} size={40} />
-          <span>
-            <b>{doneToday}<small>/{goal}</small></b>
-            <em>{hit ? (doneToday > goal ? `+${doneToday - goal} bônus ✨` : 'meta batida! 🎉') : 'hoje'}</em>
+    <section className="fh">
+      {left > 0 && saved && (
+        <button className="fh-resume" onClick={onResume}>▶ Continuar <b>{saved.plan.title.replace(/^Turbo · /, 'Turbo ')}</b> <em>{left}</em></button>
+      )}
+      <div className="fh-main">
+        <motion.button className={`fh-deck ${total ? '' : 'is-zen'} ${dealing ? 'is-dealing' : ''}`} onClick={go} disabled={!total} whileTap={{ scale: 0.97 }} aria-label={total ? `Estudar a pilha de hoje: ${total} cartões` : 'Tudo em dia'}>
+          <span className="fh-back b2" aria-hidden="true" />
+          <span className="fh-back b1" aria-hidden="true" />
+          <span className="fh-front">
+            {total ? (
+              <>
+                <small>PILHA DE HOJE</small>
+                <b>{total}</b>
+                <span>{total === 1 ? 'cartão' : 'cartões'} · {nDue} revisões{nErr ? ` · ${nErr} erros` : ''}{newCap ? ` · ${newCap} novos` : ''}</span>
+                <em>Começar ▶</em>
+              </>
+            ) : (
+              <>
+                <span className="fh-zen">🌿</span>
+                <b className="sm">Tudo em dia</b>
+                <span>nenhum cartão esperando você</span>
+              </>
+            )}
           </span>
-          <span className="dhub-goal-ctl">
-            <button onClick={() => saveSettings({ flashGoal: Math.max(5, goal - 5) })} aria-label="Diminuir meta">−</button>
-            <button onClick={() => saveSettings({ flashGoal: Math.min(500, goal + 5) })} aria-label="Aumentar meta">+</button>
-          </span>
-        </div>
-      </div>
-      <div className="piles">
-        {piles.map((p, i) => {
-          const layers = Math.min(3, Math.ceil(p.n / 15));
-          return (
-            <motion.button
-              key={p.id}
-              className={`pile ${p.cls} ${p.n ? '' : 'is-empty'} ${dealing === p.id ? 'is-dealing' : ''}`}
-              disabled={!p.n}
-              onClick={() => deal(p.id, p.on)}
-              initial={{ opacity: 0, y: 20, rotate: -4 }}
-              animate={{ opacity: 1, y: 0, rotate: 0 }}
-              transition={{ delay: 0.05 + i * 0.08, type: 'spring', stiffness: 200, damping: 15 }}
-              aria-label={`${p.title}: ${p.n} cartões`}
-            >
-              {Array.from({ length: layers }).map((_, k) => <span key={k} className={`pile-back b${k}`} aria-hidden="true" />)}
-              <span className="pile-card">
-                <span className="pile-art" aria-hidden="true">
-                  <i className="s1">✦</i><i className="s2">✧</i>
-                  <span>{p.emoji}</span>
-                </span>
-                <b className="pile-n">{p.n}</b>
-                <strong>{p.title}</strong>
-                <small>{p.n ? p.sub : 'tudo em dia ✓'}</small>
-                {p.n > 0 && <span className="pile-go">Começar</span>}
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
-      <div className="dhub-bottom">
-        <motion.button className="dhub-turbo" onClick={onTurbo} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }}>
-          <span className="dhub-bolt" aria-hidden="true">⚡</span>
-          <span><strong>Modo Turbo</strong><small>sorteia entre todos os temas</small></span>
         </motion.button>
-        {left > 0 && saved && (
-          <button className="dhub-resume" onClick={onResume}>
-            <span>▶</span> Continuar <b>{saved.plan.title.replace(/^Turbo · /, 'Turbo ')}</b> <em>{left}</em>
-          </button>
-        )}
+        <div className="fh-side">
+          <div className={`fh-goal ${hit ? 'is-hit' : ''}`}>
+            <span className="fh-goal-n"><b>{doneToday}</b>/{goal} hoje</span>
+            <span className="fh-goal-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, (doneToday / Math.max(1, goal)) * 100)}%` }} /></span>
+            <span className="fh-goal-ctl">
+              <em>{hit ? (doneToday > goal ? `+${doneToday - goal} bônus ✨` : 'meta batida! 🎉') : 'meta do dia'}</em>
+              <button onClick={() => saveSettings({ flashGoal: Math.max(5, goal - 5) })} aria-label="Diminuir meta">−</button>
+              <button onClick={() => saveSettings({ flashGoal: Math.min(500, goal + 5) })} aria-label="Aumentar meta">+</button>
+            </span>
+          </div>
+          <div className="fh-opts">
+            {opts.map((o) => (
+              <button key={o.l} disabled={!o.n} onClick={() => { play('pop'); o.on(); }}><i>{o.e}</i>{o.l}<b>{o.n}</b></button>
+            ))}
+            <button className="t" onClick={onTurbo}><i>⚡</i>turbo<b>›</b></button>
+          </div>
+          {streak > 0 && <p className="fh-streak">🔥 {streak} {streak === 1 ? 'dia' : 'dias'} seguidos</p>}
+        </div>
       </div>
       <Performance />
     </section>

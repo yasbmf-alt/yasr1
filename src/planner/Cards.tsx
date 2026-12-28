@@ -54,6 +54,7 @@ export function CardsView({ onOpen }: { onOpen: (id: string) => void }) {
         n++;
         if (!list.length) return null;
         const isNow = ch.startDate <= t && ch.endDate >= t;
+        const feitos = ms.filter((m) => missionProgress(m).complete).length;
         return (
           <section key={ch.id} className={`cv-week ${isNow ? 'is-now' : ''}`} ref={isNow ? nowRef : undefined}>
             <header>
@@ -61,6 +62,7 @@ export function CardsView({ onOpen }: { onOpen: (id: string) => void }) {
               <b>{ch.title.replace(/ · semana \d+$/, '')}</b>
               <span className="cv-wd">{fmtRange(ch.startDate, ch.endDate)}</span>
               {isNow && <em>esta semana</em>}
+              <span className="cv-wp" style={{ ['--p' as string]: `${(feitos / ms.length) * 100}%` }} title={`${feitos} de ${ms.length} feitos`}><i />{feitos}/{ms.length}</span>
             </header>
             <div className="cv-grid">
               {list.map((m) => <BigCard key={m.id} m={m} onOpen={() => onOpen(m.id)} />)}
@@ -85,11 +87,11 @@ function BigCard({ m, onOpen }: { m: Mission; onOpen: () => void }) {
     <button className={`cv-card ${done ? 'is-done' : ''} ${m.scheduledDate === t ? 'is-today' : ''}`} style={{ ['--c' as string]: look.c, ['--k' as string]: look.k }} onClick={() => { play('pop'); onOpen(); }}>
       <span className="cv-top">
         {look.num && <span className="num">{String(look.num).padStart(2, '0')}</span>}
-        <span className="cv-dots">{Array.from({ length: Math.min(items, 10) }, (_, i) => <i key={i} className={i < Math.round((got / Math.max(1, items)) * Math.min(items, 10)) ? 'on' : ''} />)}</span>
-      </span>
+        </span>
       <b>{look.title}</b>
       <span className="chip">{look.chipIcon && <PlanIcon name={look.chipIcon} size={13} />} {look.chip}</span>
       <span className="cv-st">{status}</span>
+      <span className="cv-bar" style={{ ['--p' as string]: `${(got / Math.max(1, items)) * 100}%` }} aria-label={`${got} de ${items}`}><i /></span>
       <span className="art" aria-hidden="true">{look.icon ? <PlanIcon name={look.icon} size={70} /> : <span className="emo">{look.emoji}</span>}</span>
     </button>
   );

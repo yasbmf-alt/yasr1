@@ -25,27 +25,18 @@ export const AREA_CHART: Record<BigArea, { label: string; short: string; color: 
 const pct = (c: number | null | undefined, t: number | null | undefined) => (t && c != null ? c / t : null);
 const fmtPct = (v: number | null) => (v == null ? '—' : `${Math.round(v * 100)}%`);
 
-type SimTab = 'provas' | 'diag' | 'corr';
+type SimTab = 'inicio' | 'provas' | 'diag' | 'corr';
 
 export function Simulados() {
   const { data } = useStore();
   const [editing, setEditing] = useState<Simulado | 'new' | null>(null);
   const [agendaDraft, setAgendaDraft] = useState<EventDraft | null>(null);
-  const [tab, setTab] = useState<SimTab>(() => {
-    try {
-      const t = localStorage.getItem('yasr1-sim-tab');
-      return t === 'diag' || t === 'corr' ? t : 'provas';
-    } catch {
-      return 'provas';
-    }
-  });
-  const pickTab = (t: SimTab) => {
-    setTab(t);
-    try {
-      localStorage.setItem('yasr1-sim-tab', t);
-    } catch {
-      /* ignore */
-    }
+  // sempre abre no início; as outras abas são lugares para onde ela vai
+  const [tab, setTab] = useState<SimTab>('inicio');
+  const pickTab = (t: SimTab) => setTab(t);
+  const openCorr = (id: string) => {
+    try { localStorage.setItem('yasr1-corr-sim', id); } catch { /* ignore */ }
+    setTab('corr');
   };
   const list = useMemo(() => [...data.simulados].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)), [data.simulados]);
   const ws = weekStart(today());
@@ -70,12 +61,15 @@ export function Simulados() {
       </header>
 
       <div className="seg seg-tabs" role="tablist" aria-label="Seções">
-        <button role="tab" aria-selected={tab === 'provas'} className={tab === 'provas' ? 'is-on' : ''} onClick={() => pickTab('provas')}>Provas</button>
-        <button role="tab" aria-selected={tab === 'corr'} className={tab === 'corr' ? 'is-on' : ''} onClick={() => pickTab('corr')}>Correção de Simulados</button>
+        <button role="tab" aria-selected={tab === 'inicio'} className={tab === 'inicio' ? 'is-on' : ''} onClick={() => pickTab('inicio')}>Início</button>
+        <button role="tab" aria-selected={tab === 'provas'} className={tab === 'provas' ? 'is-on' : ''} onClick={() => pickTab('provas')}>Gráficos</button>
+        <button role="tab" aria-selected={tab === 'corr'} className={tab === 'corr' ? 'is-on' : ''} onClick={() => pickTab('corr')}>Correções</button>
         <button role="tab" aria-selected={tab === 'diag'} className={tab === 'diag' ? 'is-on' : ''} onClick={() => pickTab('diag')}>🧠 Meu Diagnóstico</button>
       </div>
 
-      {tab === 'diag' ? (
+      {tab === 'inicio' ? (
+        <SimHome list={list} onNew={() => setEditing('new')} onCorr={openCorr} onTab={pickTab} />
+      ) : tab === 'diag' ? (
         <Diagnostico
           onCorrect={(id) => {
             try {
@@ -108,6 +102,109 @@ export function Simulados() {
 
       <SimuladoForm value={editing} onClose={() => setEditing(null)} />
       <EventEditor draft={agendaDraft} onClose={() => setAgendaDraft(null)} />
+    </div>
+  );
+}
+
+// ── Início ────────────────────────────────────────────────────
+
+function SimHome({ list, onNew, onCorr, onTab }: { list: Simulado[]; onNew: () => void; onCorr: (id: string) => void; onTab: (t: SimTab) => void }) {
+  const { data } = useStore();
+  const t = today();
+  const ps = list.map((s) => pct(s.correct, s.total)).filter((x): x is number => x != null);
+  const avg = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+  const best = ps.length ? Math.max(...ps) : null;
+  const errsOf = (s: Simulado) => s.errors?.reduce((a, g) => a + (g.items?.length ?? 0), 0) ?? s.wrongTopics.length;
+  const pending = list.filter((s) => !s.correctionDoneAt && errsOf(s) > 0);
+  const next = useMemo(() => {
+    const ev = occurrences(data.events.filter((e) => e.type === 'simulado'), t, addDays(t, 90)).map((o) => ({ date: o.date, name: o.ev.title || 'Simulado' }));
+    const ms = data.missions.filter((m) => m.kind === 'simulado' && m.scheduledDate && m.scheduledDate >= t).map((m) => ({ date: m.scheduledDate!, name: m.label }));
+    return [...ev, ...ms].sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+  }, [data.events, data.missions, t]);
+  const days = next ? Math.round((new Date(`${next.date}T12:00:00`).getTime() - new Date(`${t}T12:00:00`).getTime()) / 864e5) : null;
+  // linha da evolução
+  const W = 300, H = 70;
+  const lo = Math.max(0, Math.min(0.8, ...ps) - 0.06);
+  const hi = Math.min(1, Math.max(0.8, ...ps) + 0.06);
+  const yv = (v: number) => H - 8 - ((v - lo) / Math.max(0.01, hi - lo)) * (H - 16);
+  const pts = ps.map((v, i) => [ps.length === 1 ? W / 2 : 12 + (i / (ps.length - 1)) * (W - 24), yv(v)] as const);
+  return (
+    <div className="sh">
+      <section className="sh-hero">
+        <div className="sh-next">
+          <small>PRÓXIMO SIMULADO</small>
+          {next ? (
+            <>
+              <b>{next.name}</b>
+              <span>{fmtLong(next.date)}</span>
+            </>
+          ) : (
+            <><b>Nada agendado</b><span>marque um na agenda quando quiser</span></>
+          )}
+        </div>
+        {days != null && <div className="sh-cd"><b>{days === 0 ? 'hoje' : days}</b>{days === 0 ? '' : days === 1 ? 'dia' : 'dias'}</div>}
+      </section>
+
+      <div className="sh-kpis">
+        <div><b>{list.length}</b><span>feitos</span></div>
+        <div><b>{fmtPct(avg)}</b><span>média</span></div>
+        <div><b>{fmtPct(best)}</b><span>melhor</span></div>
+        <div className={pending.length ? 'warn' : 'ok'}><b>{pending.length || '✓'}</b><span>{pending.length ? 'correções abertas' : 'tudo corrigido'}</span></div>
+      </div>
+
+      {ps.length > 1 && (
+        <section className="sh-trend">
+          <div className="sh-trend-h"><b>Sua evolução</b><button className="link" onClick={() => onTab('provas')}>ver gráficos ›</button></div>
+          <svg viewBox={`0 0 ${W} ${H}`} aria-label="Evolução dos acertos">
+            <line x1="0" x2={W} y1={yv(0.8)} y2={yv(0.8)} className="goal" />
+            <motion.polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" className="ln" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1 }} />
+            {pts.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="4" className="pt" /><text x={x} y={y - 8} textAnchor="middle" className="pv">{Math.round(ps[i] * 100)}</text></g>)}
+          </svg>
+          <small>linha tracejada: 80% de acerto</small>
+        </section>
+      )}
+
+      <div className="sh-list-h">
+        <h2>Seus simulados</h2>
+        <button className="btn btn-primary btn-sm" onClick={onNew}><Icon name="plus" size={16} /> Registrar</button>
+      </div>
+      {!list.length && <p className="muted">Nenhum simulado ainda. Quando fizer o primeiro, ele aparece aqui com o resultado e a correção.</p>}
+      <div className="sh-list">
+        {[...list].reverse().map((s, i) => {
+          const v = pct(s.correct, s.total);
+          const done = !!s.correctionDoneAt;
+          const errs = errsOf(s);
+          return (
+            <motion.article key={s.id} className={`sh-tk ${done ? 'is-done' : ''}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
+              <div className="sh-tk-l">
+                <small>{fmtShort(s.date)}</small>
+                <b>{s.name}</b>
+                <div className="sh-areas">
+                  {BIG_AREAS.map((a) => {
+                    const av = pct(s.areas?.[a]?.correct, s.areas?.[a]?.total);
+                    return av == null ? null : (
+                      <span key={a} title={`${AREA_CHART[a].label}: ${fmtPct(av)}`}>
+                        <i style={{ height: `${Math.max(8, av * 100)}%`, background: AREA_CHART[a].color }} />
+                        <em>{AREA_CHART[a].short.slice(0, 3)}</em>
+                      </span>
+                    );
+                  })}
+                </div>
+                <span className={`sh-st ${done ? 'ok' : ''}`}>{done ? `✓ correção concluída em ${fmtShort(s.correctionDoneAt!)}` : errs ? `${errs} erros para corrigir` : 'sem correção'}</span>
+              </div>
+              <div className="sh-tk-r">
+                <b>{fmtPct(v)}</b>
+                <small>{s.correct ?? '—'}/{s.total ?? '—'}</small>
+                {s.minutes ? <small>{fmtMinutes(s.minutes)}</small> : null}
+                <button className="sh-go" onClick={() => onCorr(s.id)}>{done ? 'rever' : 'corrigir'} ›</button>
+              </div>
+            </motion.article>
+          );
+        })}
+      </div>
+      {list.length > 0 && (
+        <button className="sh-diag" onClick={() => onTab('diag')}>🧠 <span><b>Meu Diagnóstico</b><small>o que os seus erros dizem e o que fazer agora</small></span> ›</button>
+      )}
     </div>
   );
 }
