@@ -263,6 +263,7 @@ export interface Settings {
   dailyGoalMinutes?: number; // meta de estudo por dia (padrão: 4h)
   flashMinutes?: number; // tempo do plano diário de flashcards (padrão: 40 min)
   flashNewPerDay?: number; // (antigo) meta de novos por dia
+  flashOrdem?: 'plano' | 'cai' | 'esp'; // ordem dos temas na coleção (padrão: plano)
   flashGoal?: number; // meta diária de cartões respondidos (só incentivo, nunca limite)
   todos?: TodoItem[]; // post-it de tarefinhas da página inicial
   r1Plan?: string; // versão do Plano 2027 já montada na trilha

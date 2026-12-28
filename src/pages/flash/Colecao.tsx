@@ -9,8 +9,8 @@ import { INSTRUMENTOS, instAtual, nota, paraSemana, pn, setInst, tocaSemana } fr
 import { som } from '../../logic/sons';
 import { areaMz, calmo, ini, MA, MGERAL, mexe, vars } from '../../r1/mz';
 import { PlanIcon } from '../../r1/PlanIcon';
-import { ESPS, RANKING } from '../../r1/dias';
-import { specOf, topicOfTheme } from '../../r1/plano';
+import { diasDoPlano, ESPS, RANKING } from '../../r1/dias';
+import { planRows, specOf, themeByKey, topicOfTheme } from '../../r1/plano';
 import type { Area, Deck, Flashcard } from '../../types';
 
 export type Tres = [novos: number, aprender: number, revisar: number];
@@ -52,14 +52,14 @@ export function useUnidades(): Unidade[] {
 
 const RISCOS = ['c1', 'c2', 'c3'];
 
-function Linha({ n, ic, c, cor, q, niv, aberto, onAbre, esq, onVai }: {
-  n: string; ic: string; c: string; cor: string; q: Tres; niv: number; aberto?: boolean; onAbre?: () => void; esq?: React.ReactNode; onVai: () => void;
+function Linha({ n, ic, c, cor, q, niv, aberto, onAbre, esq, onVai, sub, ja }: {
+  sub?: string; ja?: boolean; n: string; ic: string; c: string; cor: string; q: Tres; niv: number; aberto?: boolean; onAbre?: () => void; esq?: React.ReactNode; onVai: () => void;
 }) {
   return (
     <div className={`lnz n${niv} ${aberto ? 'ab' : ''}`} style={vars({ c, k: cor })}>
       {onAbre ? <button className="sv" aria-expanded={!!aberto} aria-label={`${aberto ? 'Fechar' : 'Abrir'} ${n}`} onClick={onAbre}><span>▶</span></button> : esq ?? <span className="sv" />}
       <button className="ba" onClick={onVai} aria-label={`${n}: ${q[0]} novos, ${q[1]} para aprender, ${q[2]} para revisar`}>
-        <span className="q"><PlanIcon name={ic} size={niv > 2 ? 20 : 25} /></span><span className="g">{n}</span>
+        <span className="q"><PlanIcon name={ic} size={niv > 2 ? 20 : 25} /></span><span className="g">{n}{sub && <small className={ja ? 'ja' : ''}>{sub}</small>}</span>
         {q.map((v, i) => <em key={i} className={v ? RISCOS[i] : 'zr'}>{v}</em>)}
       </button>
     </div>
@@ -70,6 +70,17 @@ export function Colecao({ us, hoje, onHoje, onEstuda, onTema, onDeck, onNovo, on
   us: Unidade[]; hoje: Tres; onHoje: () => void; onEstuda: (deckIds: string[], titulo: string) => void; onTema: (u: Unidade) => void; onDeck: (id: string) => void; onNovo: () => void; onImporta: () => void;
 }) {
   const ui = useUI();
+  const { data, saveSettings } = useStore();
+  const ordem = data.settings.flashOrdem ?? 'plano';
+  // o dia de cada tema no plano dela (acompanha se ela mudar a missão de dia)
+  const dia = useMemo(() => new Map(diasDoPlano(data, new Map(planRows(data).map((r) => [r.t.k, r]))).filter((d) => d.t).map((d) => [d.t!, d.d])), [data]);
+  const ordena = (l: Unidade[]) => (ordem === 'plano' ? [...l].sort((a, b) => (dia.get(a.k!) ?? '9').localeCompare(dia.get(b.k!) ?? '9')) : l); // us já vem do que mais cai
+  const legenda = (u: Unidade): string | undefined => {
+    if (!u.k || ordem === 'esp') return undefined;
+    if (ordem === 'cai') { const p = themeByKey.get(u.k)!.p; return `${p} ${p === 1 ? 'questão' : 'questões'} no PSU`; }
+    const d = dia.get(u.k);
+    return !d ? undefined : d === today() ? 'Hoje' : d === addDays(today(), 1) ? 'Amanhã' : `${d.slice(8)}/${d.slice(5, 7)}`;
+  };
   const [ab, setAb] = useState<Set<string>>(new Set());
   const caixa = useRef<HTMLDivElement>(null);
   const abre = (id: string) => { som('bolha', 0.55); setAb((s) => { const z = new Set(s); if (!z.delete(id)) z.add(id); return z; }); };
@@ -81,7 +92,7 @@ export function Colecao({ us, hoje, onHoje, onEstuda, onTema, onDeck, onNovo, on
   useEffect(() => { caixa.current?.querySelectorAll('.lnz').forEach((e, i) => ini(e, [{ transform: 'translateY(26px)', opacity: 0 }, {}], { delay: i * 45 })); }, []);
   const tema = (u: Unidade) => (
     <React.Fragment key={u.id}>
-      <Linha n={u.n} ic={u.ic} c={u.c} cor={u.cor} q={u.q} niv={3} aberto={ab.has(u.id)} onVai={() => onTema(u)}
+      <Linha n={u.n} ic={u.ic} c={u.c} cor={u.cor} q={u.q} niv={3} sub={legenda(u)} ja={ordem === 'plano' && !!u.k && dia.get(u.k) === today()} aberto={ab.has(u.id)} onVai={() => onTema(u)}
         esq={u.decks.length ? <button className="sv lap" aria-label={`Ver cartões de ${u.n}`} onClick={() => (u.decks.length > 1 ? abre(u.id) : onDeck(u.decks[0].id))}><Icon name="edit" size={15} /></button> : undefined} />
       {ab.has(u.id) && u.decks.length > 1 && u.decks.map((d) => <button key={d.id} className="lnd" onClick={() => onDeck(d.id)}><Icon name="edit" size={14} />{d.name}</button>)}
     </React.Fragment>
@@ -91,15 +102,22 @@ export function Colecao({ us, hoje, onHoje, onEstuda, onTema, onDeck, onNovo, on
     <section className="box cole" ref={caixa}>
       <div className="col"><h2>Coleção</h2><span className="c1">novos</span><span className="c2">aprender</span><span className="c3">revisar</span></div>
       <div className="lnz tod"><button className="ba" onClick={onHoje}><span className="q"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z" fill="currentColor" /></svg></span><span className="g">Pilha de hoje</span>{hoje.map((v, i) => <em key={i}>{v}</em>)}</button></div>
+      <div className="ordz" role="radiogroup" aria-label="Ordem dos temas">
+        {([['plano', 'Ordem do plano'], ['cai', 'O que mais cai'], ['esp', 'Especialidade']] as const).map(([id, n]) => (
+          <button key={id} role="radio" aria-checked={ordem === id} className={ordem === id ? 'on' : ''} onClick={() => { som('bolha', 0.5); saveSettings({ flashOrdem: id }); }}>{n}</button>
+        ))}
+      </div>
       {areas.map((a) => {
-        const l = us.filter((u) => u.a === a.id);
-        const outros = l.filter((u) => !u.k);
+        const todos = us.filter((u) => u.a === a.id);
+        const outros = todos.filter((u) => !u.k);
+        const doPlano = ordena(todos.filter((u) => u.k));
+        const l = [...doPlano, ...outros]; // tocar na área estuda nesta mesma ordem
         return (
           <React.Fragment key={a.id}>
             <Linha n={a.id === 'geral' ? a.nn : a.n} ic={a.ic} c={a.c} cor={a.k} q={soma(l)} niv={1} aberto={ab.has(a.id)} onAbre={() => abre(a.id)} onVai={() => vai(l, a.n)} />
             {ab.has(a.id) && (
               <>
-                {ESPS.filter((e) => e.a === a.id).map((e) => {
+                {ordem !== 'esp' ? doPlano.map(tema) : ESPS.filter((e) => e.a === a.id).map((e) => {
                   const m = l.filter((u) => u.k && u.e === e.n);
                   const id = `e:${e.n}`;
                   return m.length > 0 && (
