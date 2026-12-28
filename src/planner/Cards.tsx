@@ -8,6 +8,8 @@ import { missionProgress } from '../logic/progress';
 import { play } from '../logic/sound';
 import type { Area, Mission } from '../types';
 import { cardLook } from './day';
+import { ini } from '../r1/mz';
+import { som } from '../logic/sons';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -30,9 +32,17 @@ export function CardsView({ onOpen }: { onOpen: (id: string) => void }) {
   };
   const nowRef = useRef<HTMLElement>(null);
   useEffect(() => { nowRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, []);
+  // as cartas chegam na mesa, só as que estão à vista
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vis = [...(raiz.current?.querySelector('.is-now, .cv-week')?.querySelectorAll('.cv-card') ?? [])].slice(0, 8);
+    vis.forEach((v, i) => ini(v, [{ transform: `translateY(70px) rotate(${i % 2 ? 7 : -7}deg) scale(.85)`, opacity: 0 }, {}], { delay: i * 65, duration: 560 }));
+    if (vis.length) [0, 1, 2, 3].forEach((i) => som(i % 2 ? 'carta2' : 'carta1', 0.3, 1.1 + i * 0.07, 0.05 + i * 0.075));
+  }, []);
   let n = 0;
   return (
-    <div className="cv">
+    <div className="cv" ref={raiz}>
+      <div className="cv-mesh" aria-hidden="true"><i /><i /><i /><i /></div>
       <div className="cv-head">
         <div>
           <h2>Sua trilha pronta</h2>
@@ -82,7 +92,12 @@ function BigCard({ m, onOpen }: { m: Mission; onOpen: () => void }) {
   const got = look.theme ? checkedOf(look.theme, topic).length : m.activities.filter((a) => a.done).length;
   const done = missionProgress(m).complete;
   const t = today();
-  const status = done ? 'FEITO ✓' : m.scheduledDate === t ? 'HOJE' : m.scheduledDate && m.scheduledDate < t ? 'LIBERADO' : 'AGENDADO';
+  const dia = done ? m.activities.reduce<string | null>((a, x) => (x.doneAt && (!a || x.doneAt > a) ? x.doneAt : a), null) ?? m.scheduledDate : null;
+  // o carimbo bate só quando a missão fica pronta na frente dela
+  const antes = useRef(done);
+  const nova = done && !antes.current;
+  useEffect(() => { if (nova) som('carimbo', 0.9, 1, 0.2); antes.current = done; }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  const status = m.scheduledDate === t ? 'HOJE' : m.scheduledDate && m.scheduledDate < t ? 'LIBERADO' : 'AGENDADO';
   return (
     <button className={`cv-card ${done ? 'is-done' : ''} ${m.scheduledDate === t ? 'is-today' : ''}`} style={{ ['--c' as string]: look.c, ['--k' as string]: look.k }} onClick={() => { play('pop'); onOpen(); }}>
       <span className="cv-top">
@@ -91,7 +106,7 @@ function BigCard({ m, onOpen }: { m: Mission; onOpen: () => void }) {
       </span>
       <b>{look.title}</b>
       <span className="chip">{look.chipIcon && <PlanIcon name={look.chipIcon} size={13} />} {look.chip}</span>
-      <span className="cv-st">{status}</span>
+      {done ? <span className={`cv-car ${nova ? 'nova' : ''}`}>FEITO{dia && <small>{dia.slice(8, 10)}/{dia.slice(5, 7)}</small>}</span> : <span className="cv-st">{status}</span>}
       <span className="art" aria-hidden="true">{look.icon ? <PlanIcon name={look.icon} size={70} /> : <span className="emo">{look.emoji}</span>}</span>
     </button>
   );

@@ -5,6 +5,7 @@ import { AuthGate } from './components/AuthGate';
 import { isDemoOn } from './data/repo';
 import { platformKind } from './platform/platform';
 import './styles.css';
+import './mz.css';
 
 // No site próprio (Supabase) o app só abre depois do login.
 const needsLogin = platformKind() === 'supabase' && !isDemoOn();

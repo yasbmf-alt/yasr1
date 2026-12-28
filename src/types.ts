@@ -126,6 +126,26 @@ export interface Topic {
   pdfs?: TopicPdf[]; // cadernos em PDF anexados ao livrinho do tema
 }
 
+// ── Testar o tema (importado por ela, tema por tema) ──────────────
+/** 0 sabia · 1 chutei e acertei · 2 errei na dúvida · 3 errei com certeza */
+export type Cor4 = 0 | 1 | 2 | 3;
+export interface Questao {
+  id: string;
+  q: string; // enunciado
+  alt: string[]; // alternativas
+  c: number; // posição da certa
+  ex?: string; // comentário
+  ponto?: string; // assunto que ela cobra
+  u?: Cor4; // como foi na última vez
+}
+export interface TemaEstudo {
+  id: string; // est:<tema do plano>
+  k: string;
+  questoes?: Questao[];
+  pontos?: string[]; // o que não pode faltar no "explicar em 1 minuto"
+  sexta?: string[]; // o que voltar na revisão de sexta
+}
+
 // ── Mapa conceitual ────────────────────────────────────────────
 export type MapColor = 'azul' | 'rosa' | 'lilas' | 'lima' | 'manteiga' | 'pessego' | 'neutro';
 export type MapShape = 'balao' | 'nuvem' | 'pilula' | 'caixa';
@@ -477,6 +497,7 @@ export interface DataSnapshot {
   letters: Letter[];
   vouchers: Voucher[];
   yasland?: YlDoc[]; // documentos "yl:" guardados na coleção meta
+  estudo?: TemaEstudo[]; // documentos "est:" (também na coleção meta): o que ela importou para testar cada tema
   settings: Settings;
 }
 

@@ -2,7 +2,7 @@
 //  • DbRepo     – banco do próprio app (sincroniza entre desktop e celular)
 //  • LocalRepo  – reserva, só neste navegador, quando o banco não está disponível
 //  • MemoryRepo – modo demonstração, nada é salvo
-import type { Collection, DataSnapshot, Settings } from '../types';
+import type { Collection, DataSnapshot, Settings, TemaEstudo } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import type { YlDoc } from '../yasland/types';
 import { platformKind, supa } from '../platform/platform';
@@ -53,6 +53,7 @@ export function toSnapshot(cache: Record<Collection, Map<string, Doc>>): DataSna
     letters: list('letters'),
     vouchers: list('vouchers'),
     yasland: [...cache.meta.values()].filter((d) => d.id.startsWith('yl:')) as unknown as YlDoc[],
+    estudo: [...cache.meta.values()].filter((d) => d.id.startsWith('est:')) as unknown as TemaEstudo[],
     settings: { ...DEFAULT_SETTINGS, ...(s ?? {}), id: 'settings' },
   };
 }
@@ -69,6 +70,7 @@ export function snapshotToDocs(data: DataSnapshot): { col: Collection; doc: Doc 
   ];
   for (const [col, arr] of extra) for (const d of arr ?? []) out.push({ col, doc: { ...d } as unknown as Doc });
   for (const d of data.yasland ?? []) out.push({ col: 'meta', doc: { ...d } as unknown as Doc });
+  for (const d of data.estudo ?? []) out.push({ col: 'meta', doc: { ...d } as unknown as Doc });
   out.push({ col: 'meta', doc: { ...data.settings } as unknown as Doc });
   return out;
 }

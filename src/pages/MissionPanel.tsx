@@ -17,7 +17,8 @@ import { MissionArt } from '../components/MissionArt';
 import { internatoTheme, missionKindLabel } from '../logic/missionTheme';
 import { ThemePicker } from './TrilhaForms';
 import { Checklist, MedwayButton } from '../r1/Checklist';
-import { checkedOf, dayChip, themeByKey } from '../r1/plano';
+import { Sexta, Testar, useSextas } from '../r1/Testar';
+import { checkedOf, dayChip, specOf, themeByKey } from '../r1/plano';
 
 export function MissionPanel({ missionId, onClose }: { missionId: string | null; onClose: () => void }) {
   const { data } = useStore();
@@ -266,6 +267,7 @@ function PanelBody({ m, onClose }: { m: Mission; onClose: () => void }) {
               </div>
               <MedwayButton theme={theme} />
               <Checklist theme={theme} />
+              <div className="mz" style={{ ['--c' as string]: specOf.get(theme.e)?.c, ['--k' as string]: specOf.get(theme.e)?.k }}><h2 style={{ margin: '18px 2px 0' }}>Testar este tema</h2><Testar k={theme.k} onOuvir={onClose} /></div>
             </section>
           );
         })()}
@@ -492,6 +494,8 @@ function RevMissionBody({ m, onClose }: { m: Mission; onClose: () => void }) {
     else play('check');
   };
   const withTopics = m.activities.some((a) => a.topicId);
+  const nSexta = useSextas().reduce((a, e) => a + e.sexta!.length, 0);
+  const [sexta, setSexta] = useState(false);
   return (
     <div className="panel">
       <header className="panel-head" style={{ background: 'var(--lilas)' }}>
@@ -512,6 +516,10 @@ function RevMissionBody({ m, onClose }: { m: Mission; onClose: () => void }) {
             {withTopics && <span className="muted">Se quiser guardar os acertos, use “Registrar”.</span>}
           </div>
         </section>
+        {nSexta > 0 && (
+          <div className="mz"><button className="sxb" style={{ marginTop: 0 }} onClick={() => setSexta(true)}><span className="cir"><Icon name="edit" size={20} /></span><span><b>{nSexta > 1 ? `${nSexta} pontos` : '1 ponto'} para rever</b><small>o que você errou nos testes</small></span></button></div>
+        )}
+        {sexta && <Sexta onClose={() => setSexta(false)} />}
         <ul className="acts">
           {m.activities.map((a) => {
             const topic = a.topicId ? data.topics.find((t) => t.id === a.topicId) : null;

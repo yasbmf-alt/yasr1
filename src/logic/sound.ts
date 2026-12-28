@@ -7,6 +7,20 @@
 //    em Configurações → Sons (tem prioridade sobre o modelo).
 //  • Tons curtos (conclusão, celebração) continuam sintetizados ao vivo.
 
+import { som, somPronto, type Som } from './sons';
+
+/** sons do dia a dia que agora usam gravações de verdade (as trocas dela continuam valendo mais) */
+const GRAVADOS: Partial<Record<string, [Som, number, number?, number?][]>> = {
+  check: [['lapis', 0.9], ['bolhona', 0.45, 1, 0.13]],
+  uncheck: [['borracha', 0.5]],
+  pop: [['bolha', 0.5]],
+  flip: [['carta3', 0.6]],
+  page: [['folha1', 0.7]],
+  paper: [['folha2', 0.7]],
+  mission: [['festa', 0.7]],
+  chapter: [['festa', 0.75], ['magia', 0.4, 1, 0.25]],
+};
+
 let ctx: AudioContext | null = null;
 let enabled = true;
 let volume = 0.7;
@@ -374,6 +388,8 @@ export function play(name: SoundName) {
   try {
     const own = custom.get(name);
     if (own) return playBuffer(own);
+    const g = GRAVADOS[name];
+    if (g && somPronto()) return g.forEach(([k, v, r, q]) => som(k, v, r, q));
     if (RECIPES[name]) {
       const b = cache.get(name);
       if (b) playBuffer(b);

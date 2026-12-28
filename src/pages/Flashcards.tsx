@@ -5,12 +5,18 @@ import { Modal, Field, ConfirmButton, LazyInput, useUI } from '../components/ui'
 import { Icon } from '../components/Icon';
 import { AREAS, areaOf, type Area, type Deck, type Flashcard } from '../types';
 import { newCardState, previewLabel, RATING_LABEL, schedule, type Rating } from '../logic/fsrs';
-import { countDue, countNew, countOverdue, DAILY_GOAL, deckCounts, deckQueue, isNewCard, mistakesQueue, turboPick, type TurboMode } from '../logic/flashQueue';
+import { countDue, countNew, DAILY_GOAL, deckCounts, deckQueue, isNewCard, mistakesQueue, turboPick, type TurboMode } from '../logic/flashQueue';
 import { StationIcon } from '../assets/art';
 import { HoursJar } from '../components/HoursJar';
-import { Archipelago, SpecialtyPage, StudySheet, useTopicGroups, type StudyMode, type TopicGroup } from './flash/Archipelago';
-import { ISLANDS, type IslandId } from './flash/islands';
-import fcIcon from '../assets/fc/fc-icon.webp';
+import { StudySheet, useTopicGroups, type StudyMode, type TopicGroup } from './flash/Archipelago';
+import { Cartas, Colecao, prontos, Ritmo, useUnidades, type Unidade } from './flash/Colecao';
+import { ISLANDS } from './flash/islands';
+import { nota, pn } from '../logic/musica';
+import { carregaSons, som } from '../logic/sons';
+import { acordaVoz, cala, dorme, fala, temVoz, valendo } from '../logic/voz';
+import { calmo, confete, ini, Porta, Traco, useTela, vars } from '../r1/mz';
+import { PlanIcon } from '../r1/PlanIcon';
+import { newTopic, themeByKey, topicOfTheme } from '../r1/plano';
 import type { CardState } from '../types';
 import { parseAny, type RawCard } from '../logic/cardImport';
 import { addDays, relDay, today, toKey, uid } from '../logic/dates';
@@ -22,9 +28,7 @@ import { isActive as isFocusActive } from '../components/focus';
 // mais que isso parado num cartão (app esquecido aberto) não conta como estudo
 const IDLE_CAP_MS = 3 * 60000;
 
-const VIEW_KEY = 'yasr1-fc-view';
 const SESSION_KEY = 'yasr1-fc-session';
-type View = 'mapa' | 'temas';
 interface SavedSession { plan: StudyPlan; done: string[] }
 const loadSession = (): SavedSession | null => {
   try {
@@ -47,52 +51,19 @@ export function Flashcards() {
   const { data } = useStore();
   const [deckId, setDeckId] = useState<string | null>(null);
   const [plan, setPlan] = useState<StudyPlan | null>(null);
-  const [importing, setImporting] = useState<string | 'any' | null>(null);
+  const [importing, setImporting] = useState<string | 'any' | null>(null); // baralho, 'any' ou 'tema:<k>'
   const [newDeck, setNewDeck] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const deck = data.decks.find((d) => d.id === deckId) ?? null;
   const ui = useUI();
-  const [view, setViewS] = useState<View>(() => {
-    try {
-      return (localStorage.getItem(VIEW_KEY) as View) || 'mapa';
-    } catch {
-      return 'mapa';
-    }
-  });
-  const setView = (v: View) => {
-    setViewS(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* ignore */
-    }
-  };
-  const [island, setIslandS] = useState<IslandId | null>(() => {
-    try {
-      return (sessionStorage.getItem('yasr1-fc-island') as IslandId | null) || null;
-    } catch {
-      return null;
-    }
-  });
-  const setIsland = (i: IslandId | null) => {
-    setIslandS(i);
-    try {
-      if (i) sessionStorage.setItem('yasr1-fc-island', i);
-      else sessionStorage.removeItem('yasr1-fc-island');
-    } catch {
-      /* ignore */
-    }
-    // leva até a ilha aberta (ou de volta ao mapa)
-    setTimeout(() => document.querySelector(i ? '.spec' : '.arq')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 90);
-  };
   const groups = useTopicGroups();
   /** começa uma sessão (sem cartões repetidos) e guarda o progresso para poder retomar */
   const start = (p: Omit<StudyPlan, 'key'>) => {
     const ids = [...new Set(p.ids)];
-    if (!ids.length) return ui.toast('Nada para estudar aqui agora. 🌿');
+    if (!ids.length) return ui.toast('Nada para estudar aqui agora.');
     const full = { ...p, ids, key: `${p.kind}-${Date.now()}` };
-    saveSessionLS({ plan: full, done: [] });
-    play('pop');
+    if (!p.ouvir) saveSessionLS({ plan: full, done: [] });
+    som('embaralha', 0.6);
     setPlan(full);
   };
   /** estuda um ou mais baralhos (os de um tema) no modo escolhido; sem limite de novos */
@@ -128,11 +99,35 @@ export function Flashcards() {
   };
   useEffect(() => {
     if (!ui.pendingStudy) return;
+    const [tipo, id] = ui.pendingStudy.split(/:(.*)/s);
+    const doTema = data.decks.filter((d) => d.topicId === id);
     if (ui.pendingStudy === '__erros__') start({ title: 'Treinar erros', ids: mistakesQueue(data.cards), kind: 'erros' });
+    else if (tipo === 'importar') setImporting(`tema:${id}`);
+    else if (tipo === 'tema') studyDecks(doTema.map((d) => d.id), 'tudo', data.topics.find((t) => t.id === id)?.name ?? 'Tema');
+    else if (tipo === 'ouvir') {
+      const meus = new Set(doTema.map((d) => d.id));
+      const fila = doTema.flatMap((d) => deckQueue(d.id, data.cards));
+      start({ title: data.topics.find((t) => t.id === id)?.name ?? 'Tema', ids: [...fila, ...data.cards.filter((c) => meus.has(c.deckId)).map((c) => c.id)], kind: 'deck', ouvir: true });
+    }
     else studyDeck(ui.pendingStudy);
     ui.clearPendingStudy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.pendingStudy]);
+
+  const us = useUnidades();
+  const hoje = useMemo(() => {
+    const ap = us.reduce((a, u) => a + u.q[1], 0);
+    return [Math.min(countNew(data.cards), data.settings.flashNewPerDay ?? 21), ap, countDue(data.cards) - ap] as [number, number, number];
+  }, [us, data.cards, data.settings.flashNewPerDay]);
+  const estudaHoje = () => start({
+    title: 'Pilha de hoje', kind: 'dia',
+    ids: [...turboPick(data.cards, 'revisoes', null), ...mistakesQueue(data.cards), ...turboPick(data.cards, 'novos', null).slice(0, data.settings.flashNewPerDay ?? 21)],
+  });
+  const vaiTema = (u: Unidade) => {
+    if (!u.decks.length) return setImporting(u.k ? `tema:${u.k}` : 'any');
+    if (prontos(u)) studyDecks(u.decks.map((d) => d.id), 'tudo', u.n);
+    else setDeckId(u.decks[0].id);
+  };
 
   return (
     <div className="page page-fc">
@@ -140,44 +135,38 @@ export function Flashcards() {
         <DeckView deck={deck} onBack={() => setDeckId(null)} onStudy={() => studyDeck(deck.id)} onImport={() => setImporting(deck.id)} />
       ) : (
         <>
-          <header className="ag-head fc-head">
-            <h1 className="h1 fc-title"><motion.img src={fcIcon} alt="" className="fc-icon" whileHover={{ rotate: -10, scale: 1.08 }} /> Flashcards</h1>
-            <div className="btn-row wrap">
-              <button className="btn btn-quiet btn-sm" onClick={() => setImporting('any')}><Icon name="upload" size={15} /> Importar</button>
-              <button className="btn btn-quiet btn-sm" onClick={() => setNewDeck(true)}><Icon name="plus" size={15} /> Baralho</button>
+          <div className="mz">
+            <h1>Flashcards</h1>
+            <div className="duas fld">
+              <Colecao us={us} hoje={hoje} onHoje={estudaHoje} onEstuda={(ids, n) => studyDecks(ids, 'tudo', n)} onTema={vaiTema} onDeck={setDeckId} onNovo={() => setNewDeck(true)} onImporta={() => setImporting('any')} />
+              <div>
+                {data.cards.length > 0 && (
+                  <Hoje
+                    onNew={() => start({ title: 'Estudar novos', ids: turboPick(data.cards, 'novos', null), kind: 'novos' })}
+                    onDue={() => start({ title: 'Revisar pendentes', ids: turboPick(data.cards, 'revisoes', null), kind: 'revisoes' })}
+                    onErrors={() => start({ title: 'Treinar erros', ids: mistakesQueue(data.cards), kind: 'erros' })}
+                    onTurbo={() => setTurbo(true)}
+                    onResume={resume}
+                    studying={!!plan}
+                  />
+                )}
+                <Ritmo />
+              </div>
+              <Cartas us={us} onVai={vaiTema} />
             </div>
-          </header>
-          {data.cards.length > 0 && (
-            <StudyHub
-              onNew={() => start({ title: 'Estudar novos', ids: turboPick(data.cards, 'novos', null), kind: 'novos' })}
-              onDue={() => start({ title: 'Revisar pendentes', ids: turboPick(data.cards, 'revisoes', null), kind: 'revisoes' })}
-              onErrors={() => start({ title: 'Treinar erros', ids: mistakesQueue(data.cards), kind: 'erros' })}
-              onTurbo={() => setTurbo(true)}
-              onToday={() => {
-                const ids = [...turboPick(data.cards, 'revisoes', null), ...mistakesQueue(data.cards), ...turboPick(data.cards, 'novos', null).slice(0, data.settings.flashNewPerDay ?? 21)];
-                start({ title: 'Pilha de hoje', ids, kind: 'dia' });
-              }}
-              onResume={resume}
-              studying={!!plan}
-            />
-          )}
-          {!data.decks.length ? (
-            <div className="empty-big">
-              <h2>Nenhum baralho ainda</h2>
-              <p>Importe um CSV ou JSON (frente e verso) ou crie um baralho. Ligue cada baralho a um tema para ele morar na ilha da especialidade.</p>
-              <button className="btn btn-primary" onClick={() => setImporting('any')}><Icon name="upload" size={18} /> Importar baralho</button>
-            </div>
-          ) : (
-            <>
+          </div>
+          {data.cards.length > 0 && <Performance />}
+          {data.decks.length > 0 && (
+            <details className="perf-box">
+              <summary>Buscar e filtrar temas</summary>
               <MyTopics groups={groups} onStudy={(g, m) => studyDecks(g.decks.map((d) => d.id), m, g.name)} onOpenDeck={setDeckId} />
-            </>
+            </details>
           )}
         </>
       )}
       <ImportModal target={importing} onClose={() => setImporting(null)} onDone={(id) => { setImporting(null); setDeckId(id); }} />
       <DeckForm open={newDeck} onClose={() => setNewDeck(false)} onCreated={(id) => { setNewDeck(false); setDeckId(id); }} />
       <TurboModal open={turbo} onClose={() => setTurbo(false)} onStart={(mode, size) => { setTurbo(false); start({ title: `Turbo · ${TURBO_LABEL[mode]}`, ids: turboPick(data.cards, mode, size, new Date(), true), kind: 'turbo' }); }} />
-      <AnimatePresence>
         {plan && (
           <Study
             key={plan.key}
@@ -188,7 +177,6 @@ export function Flashcards() {
             onClose={() => setPlan(null)}
           />
         )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -203,81 +191,31 @@ const answeredTodayCount = (cards: Flashcard[]) => {
   return cards.reduce((n, c) => n + (c.log ?? []).filter((r) => toKey(new Date(r.at)) === t).length, 0);
 };
 
-function StudyHub({ onNew, onDue, onErrors, onTurbo, onToday, onResume, studying }: { onNew: () => void; onDue: () => void; onErrors: () => void; onTurbo: () => void; onToday: () => void; onResume: () => void; studying: boolean }) {
+function Hoje({ onNew, onDue, onErrors, onTurbo, onResume, studying }: { onNew: () => void; onDue: () => void; onErrors: () => void; onTurbo: () => void; onResume: () => void; studying: boolean }) {
   const { data, saveSettings } = useStore();
   const goal = data.settings.flashGoal ?? DAILY_GOAL;
-  const nNew = countNew(data.cards);
-  const nDue = countDue(data.cards);
-  const nErr = mistakesQueue(data.cards).length;
-  const doneToday = answeredTodayCount(data.cards);
+  const feitos = answeredTodayCount(data.cards);
   const saved = studying ? null : loadSession();
   const left = saved ? saved.plan.ids.filter((x) => !saved.done.includes(x) && data.cards.some((c) => c.id === x)).length : 0;
-  const [dealing, setDealing] = useState(false);
-  const newCap = Math.min(nNew, data.settings.flashNewPerDay ?? 21);
-  const total = nDue + nErr + newCap;
-  const hit = doneToday >= goal;
-  // streak e lembrança em uma linha só
-  const logs = data.cards.flatMap((c) => c.log ?? []);
-  const days = new Set(logs.map((r) => toKey(new Date(r.at))));
+  const days = new Set(data.cards.flatMap((c) => c.log ?? []).map((r) => toKey(new Date(r.at))));
   let streak = 0;
   for (let d = days.has(today()) ? today() : addDays(today(), -1); days.has(d); d = addDays(d, -1)) streak++;
-  const go = () => {
-    if (dealing || !total) return;
-    setDealing(true);
-    play('flip');
-    setTimeout(() => { setDealing(false); onToday(); }, 420);
-  };
-  const opts = [
-    { e: '⏳', l: 'Só revisar', n: nDue, on: onDue },
-    { e: '🎯', l: 'Só erros', n: nErr, on: onErrors },
-    { e: '🌱', l: 'Só novos', n: nNew, on: onNew },
+  const meta = (n: number) => { som('bolha', 0.5); saveSettings({ flashGoal: Math.max(5, Math.min(500, goal + n)) }); };
+  const opts: [string, number, () => void, string][] = [
+    ['Só revisar', countDue(data.cards), onDue, '#dcedb8'], ['Só erros', mistakesQueue(data.cards).length, onErrors, '#fbd3e3'], ['Só novos', countNew(data.cards), onNew, '#d5e6ff'],
   ];
   return (
-    <section className="fh">
-      {left > 0 && saved && (
-        <button className="fh-resume" onClick={onResume}>▶ Continuar <b>{saved.plan.title.replace(/^Turbo · /, 'Turbo ')}</b> <em>{left}</em></button>
-      )}
-      <div className="fh-main">
-        <motion.button className={`fh-deck ${total ? '' : 'is-zen'} ${dealing ? 'is-dealing' : ''}`} onClick={go} disabled={!total} whileTap={{ scale: 0.97 }} aria-label={total ? `Estudar a pilha de hoje: ${total} cartões` : 'Tudo em dia'}>
-          <span className="fh-back b2" aria-hidden="true" />
-          <span className="fh-back b1" aria-hidden="true" />
-          <span className="fh-front">
-            {total ? (
-              <>
-                <small>PILHA DE HOJE</small>
-                <b>{total}</b>
-                <span>{total === 1 ? 'Cartão' : 'Cartões'} · {nDue} revisões{nErr ? ` · ${nErr} erros` : ''}{newCap ? ` · ${newCap} novos` : ''}</span>
-                <em>Começar ▶</em>
-              </>
-            ) : (
-              <>
-                <span className="fh-zen">🌿</span>
-                <b className="sm">Tudo em dia</b>
-                <span>Nenhum cartão esperando você</span>
-              </>
-            )}
-          </span>
-        </motion.button>
-        <div className="fh-side">
-          <div className={`fh-goal ${hit ? 'is-hit' : ''}`}>
-            <span className="fh-goal-n"><HoursJar minutes={doneToday} goal={goal} size={44} /><span><b>{doneToday}</b>/{goal} hoje</span></span>
-            <span className="fh-goal-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, (doneToday / Math.max(1, goal)) * 100)}%` }} /></span>
-            <span className="fh-goal-ctl">
-              <em>{hit ? (doneToday > goal ? `+${doneToday - goal} bônus ✨` : 'Meta batida! 🎉') : 'Meta do dia'}</em>
-              <button onClick={() => saveSettings({ flashGoal: Math.max(5, goal - 5) })} aria-label="Diminuir meta">−</button>
-              <button onClick={() => saveSettings({ flashGoal: Math.min(500, goal + 5) })} aria-label="Aumentar meta">+</button>
-            </span>
-          </div>
-          <div className="fh-opts">
-            {opts.map((o) => (
-              <button key={o.l} disabled={!o.n} onClick={() => { play('pop'); o.on(); }}><i>{o.e}</i>{o.l}<b>{o.n}</b></button>
-            ))}
-            <button className="t" onClick={onTurbo}><i>⚡</i>Turbo<b>›</b></button>
-          </div>
-          {streak > 0 && <p className="fh-streak">🔥 {streak} {streak === 1 ? 'dia' : 'dias'} seguidos</p>}
-        </div>
+    <section className="box hjz">
+      <div className="hjt">
+        <HoursJar minutes={feitos} goal={goal} size={58} />
+        <div><h2>{feitos} de {goal} hoje</h2><span className="mut">{feitos >= goal ? (feitos > goal ? `Meta batida, mais ${feitos - goal} de bônus` : 'Meta batida!') : 'Sua meta do dia'}{streak > 1 ? `, ${streak} dias seguidos` : ''}</span></div>
+        <span className="hjm"><button className="cir" onClick={() => meta(-5)} aria-label="Diminuir a meta">−</button><button className="cir" onClick={() => meta(5)} aria-label="Aumentar a meta">+</button></span>
       </div>
-      <Performance />
+      {left > 0 && saved && <button className="hjc" onClick={onResume}>Continuar {saved.plan.title.replace(/ · /g, ', ')}<b>{left}</b></button>}
+      <div className="hjo">
+        {opts.map(([n, q, on, c]) => <button key={n} disabled={!q} style={vars({ c })} onClick={on}><b>{q}</b>{n}</button>)}
+        <button style={vars({ c: '#fff3b0' })} onClick={() => { som('bolha', 0.6); onTurbo(); }}><b><svg width="20" height="24" viewBox="0 0 20 24" aria-hidden="true"><path d="M12 1 2 13.500h6L7 23l11-13.500h-7z" fill="#735511" /></svg></b>Turbo</button>
+      </div>
     </section>
   );
 }
@@ -305,7 +243,7 @@ function Performance() {
   const worst = [...per.entries()].filter(([, x]) => x.n >= 5).map(([id, x]) => ({ id, rate: x.bad / x.n })).sort((a, b) => b.rate - a.rate).slice(0, 4);
   return (
     <details className="perf-box">
-      <summary>📈 Meu desempenho</summary>
+      <summary>Meu desempenho</summary>
       <div className="perf-grid">
         <div><span>Lembrei (7 dias)</span><b>{acc == null ? '—' : `${acc}%`}</b></div>
         <div><span>Dias seguidos</span><b>{streak} 🔥</b></div>
@@ -656,7 +594,7 @@ function DeckFields({ name, setName, area, setArea, topicId, setTopicId }: {
 // ── Importação ────────────────────────────────────────────────
 
 function ImportModal({ target, onClose, onDone }: { target: string | 'any' | null; onClose: () => void; onDone: (deckId: string) => void }) {
-  const { data, saveDeck, saveCard } = useStore();
+  const { data, snapshot, saveDeck, saveCard, saveTopic } = useStore();
   const ui = useUI();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
@@ -664,15 +602,19 @@ function ImportModal({ target, onClose, onDone }: { target: string | 'any' | nul
   const [name, setName] = useState('');
   const [area, setArea] = useState<Area>('clinica');
   const [topicId, setTopicId] = useState('');
+  const tema = target?.startsWith('tema:') ? themeByKey.get(target.slice(5)) : undefined;
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!target) return;
     setText('');
     setFileName('');
-    setDeckChoice(target === 'any' ? 'new' : target);
-    setName('');
-    setTopicId('');
+    const tp = tema && topicOfTheme(data.topics, tema.k);
+    setDeckChoice(tema ? data.decks.find((d) => tp && d.topicId === tp.id)?.id ?? 'new' : target === 'any' ? 'new' : target);
+    setName(tema?.n ?? '');
+    setTopicId(tp?.id ?? '');
+    if (tema) setArea(tema.a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
   const parsed = useMemo(() => (text.trim() ? parseAny(text, fileName) : null), [text, fileName]);
@@ -686,7 +628,13 @@ function ImportModal({ target, onClose, onDone }: { target: string | 'any' | nul
     let deckId = deckChoice;
     if (deckChoice === 'new') {
       deckId = uid();
-      saveDeck({ id: deckId, name: name.trim() || fileName.replace(/\.(csv|json|txt|tsv)$/i, '') || 'Baralho importado', area, topicId: topicId || null, createdAt: new Date().toISOString() });
+      let tid = topicId || null;
+      if (tema && !tid) {
+        const tp = topicOfTheme(snapshot().topics, tema.k) ?? newTopic(tema);
+        saveTopic(tp);
+        tid = tp.id;
+      }
+      saveDeck({ id: deckId, name: name.trim() || fileName.replace(/\.(csv|json|txt|tsv)$/i, '') || 'Baralho importado', area, topicId: tid, createdAt: new Date().toISOString() });
     }
     const existing = new Set(data.cards.filter((c) => c.deckId === deckId).map((c) => c.front.trim().toLowerCase()));
     let added = 0;
@@ -702,7 +650,7 @@ function ImportModal({ target, onClose, onDone }: { target: string | 'any' | nul
   };
 
   return (
-    <Modal open={!!target} onClose={onClose} title="Importar cartões" wide>
+    <Modal open={!!target} onClose={onClose} title={tema ? `Importar flashes de ${tema.n}` : 'Importar cartões'} wide>
       <div className="form">
         <div className="import-drop">
           <button type="button" className="btn btn-secondary" onClick={() => fileRef.current?.click()}><Icon name="upload" size={17} /> Escolher arquivo</button>
@@ -743,7 +691,8 @@ function ImportModal({ target, onClose, onDone }: { target: string | 'any' | nul
             {data.decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </Field>
-        {deckChoice === 'new' && (
+        {deckChoice === 'new' && tema && <Field label="Nome do baralho"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>}
+        {deckChoice === 'new' && !tema && (
           <DeckFields name={name} setName={setName} area={area} setArea={setArea} topicId={topicId} setTopicId={(t) => {
             setTopicId(t);
             const tp = data.topics.find((x) => x.id === t);
@@ -768,6 +717,7 @@ export interface StudyPlan {
   title: string;
   ids: string[]; // fila fixada no início; o que não for respondido continua pendente
   kind: 'deck' | 'turbo' | 'erros' | 'dia' | 'novos' | 'revisoes';
+  ouvir?: boolean; // começa lendo os cartões em voz alta
 }
 
 function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; onClose: () => void; onDone: (cardId: string) => void; onFinish: () => void; onMore: () => void }) {
@@ -856,7 +806,7 @@ function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; o
     if (finished) {
       onFinish();
       logSession();
-      if (reviewed) play('mission');
+      if (reviewed) { confete(); setTimeout(musica, 300); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished]);
@@ -866,7 +816,7 @@ function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; o
     tick();
     setFlipped((f) => !f);
     setRevealed(true);
-    play('flip');
+    som('carta3', 0.6);
   };
   const go = (n: number) => {
     tick();
@@ -878,12 +828,15 @@ function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; o
     play('page');
   };
   const close = () => {
+    cala();
+    som('fecha', 0.7);
     logSession();
     onClose();
   };
 
   const answer = (g: Rating) => {
-    if (!card || !revealed) return;
+    if (!card) return;
+    if (!revealed) return flip();
     tick();
     if (past) {
       if (!canChange || g === past.rating) return go(back - 1);
@@ -898,7 +851,7 @@ function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; o
         return q;
       });
       setHistory((h) => h.map((x, i) => (i === h.length - back ? { ...x, rating: g } : x)));
-      play(g === 1 ? 'uncheck' : 'check');
+      nota(pn(1 + (g - 1) * 2), 0.8, 0.18);
       return go(back - 1);
     }
     const at = new Date().toISOString();
@@ -920,13 +873,13 @@ function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; o
     setQueue((q) => (g === 1 ? [...q.slice(1), q[0]] : q.slice(1)));
     setFlipped(false);
     setRevealed(false);
-    play(g === 1 ? 'uncheck' : 'check');
+    nota(pn(1 + (g - 1) * 2), 0.8, 0.18);
+    sai(g);
   };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
       else if (e.key === 'ArrowLeft') go(back + 1);
       else if (e.key === 'ArrowRight') go(back - 1);
       else if (['1', '2', '3', '4'].includes(e.key)) answer(Number(e.key) as Rating);
@@ -935,75 +888,160 @@ function Study({ plan, onClose, onDone, onFinish, onMore }: { plan: StudyPlan; o
     return () => window.removeEventListener('keydown', k);
   });
 
-  const done = total - queue.length;
-  const left = queue.filter((id, i) => queue.indexOf(id) === i).length;
-  const deckName = card ? data.decks.find((d) => d.id === card.deckId)?.name : null;
-  return (
-    <motion.div className={`study study-${plan.kind}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-label={`Estudar ${plan.title}`}>
-      <div className="study-top">
-        <span className="study-title">{plan.kind === 'turbo' && <span className="study-bolt" aria-hidden="true">⚡</span>}{plan.title}</span>
-        <span className="study-bar"><span style={{ width: `${total ? (done / total) * 100 : 100}%` }} /></span>
-        <span className="muted mono">{Math.min(done, total)}/{total}</span>
-        <button className="icon-btn" onClick={close} aria-label="Sair"><Icon name="close" /></button>
-      </div>
+  useTela(true, close);
 
-      {finished ? (
-        <motion.div className="study-end" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-          <h2 className="h1">{plan.kind === 'turbo' ? 'Turbo feito! ⚡' : 'Sessão feita! 🎉'}</h2>
-          <p>{reviewed} respostas · {ok} lembradas{again ? ` · ${again} para rever` : ''}</p>
-          <p className="muted">Os cartões respondidos entraram no registro de estudos de cada tema.</p>
-          <div className="btn-row">
-            {history.length > 0 && <button className="btn btn-quiet btn-lg" onClick={() => go(1)}><Icon name="chevronL" size={18} /> Rever cartões</button>}
-            <button className="btn btn-secondary btn-lg" onClick={() => { logSession(); onMore(); }}>⚡ Continuar estudando</button>
-            <button className="btn btn-primary btn-lg" onClick={() => { ui.toast('Até a próxima rodada!', 'diva'); onClose(); }}>Fechar</button>
+  // a carta respondida sai voando (uma cópia) enquanto a próxima já está na mesa
+  const palco = useRef<HTMLDivElement>(null);
+  const sai = (g: Rating) => {
+    som((['carta3', 'carta2', 'carta1', 'aviao'] as const)[g - 1], 0.55, 1, 0.05);
+    const c = palco.current?.querySelector('.ec');
+    if (!c || calmo()) return;
+    const v = c.cloneNode(true) as HTMLElement;
+    v.classList.add('vai');
+    palco.current!.append(v);
+    const rot = 'rotateY(180deg) ';
+    const passos: Keyframe[][] = [
+      [{ transform: rot }, { transform: `${rot}translate(80%,-30px) rotate(-12deg)`, offset: 0.45 }, { transform: `${rot}translate(0,30px) scale(.8)`, opacity: 0 }],
+      [{ transform: rot }, { transform: `${rot}translateX(125%) rotate(-16deg)`, opacity: 0.4 }],
+      [{ transform: rot }, { transform: `${rot}translateX(-125%) rotate(16deg)`, opacity: 0.4 }],
+      [{ transform: rot }, { transform: `${rot}scale(.12) rotate(30deg)`, opacity: 0 }],
+    ];
+    if (g === 4) {
+      const q = c.getBoundingClientRect();
+      const a = document.createElement('span');
+      a.className = 'mz-avi';
+      a.innerHTML = '<svg width="96" height="80" viewBox="0 0 96 80"><path d="M4 38 92 4 66 74 42 52z" fill="#fff"/><path d="M42 52 92 4 34 46z" fill="#cfe4ff"/><path d="M34 46l4 26 10-15z" fill="#a9c9ef"/></svg>';
+      a.style.cssText = `left:${q.left + q.width / 2 - 48}px;top:${q.top + q.height / 2 - 40}px`;
+      document.body.append(a);
+      a.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.15) rotate(-8deg)', offset: 0.3 }, { transform: 'translate(-60px,30px) rotate(-14deg)', offset: 0.45 }, { transform: 'translate(70vw,-80vh) rotate(6deg) scale(.6)' }], { duration: 850, easing: 'ease-in' }).onfinish = () => a.remove();
+    }
+    v.animate(passos[g - 1], { duration: [520, 320, 320, 260][g - 1], easing: 'ease-in', fill: 'forwards' }).onfinish = () => v.remove();
+  };
+  const passo = `${past ? 'p' : 'a'}${back}-${history.length}-${card?.id ?? ''}`;
+  const chegou = useRef(passo);
+  useEffect(() => {
+    if (chegou.current === passo) return;
+    chegou.current = passo;
+    ini(palco.current?.querySelector('.ec:not(.vai)'), [{ transform: 'translateY(40px) scale(.88)', opacity: 0 }, { transform: 'none' }], { duration: 330 });
+  }, [passo]);
+
+  // cada resposta vira uma nota: a sessão inteira é a música dela
+  const musica = () => history.slice(-40).forEach((h, i) => {
+    const m = 1 + (h.rating - 1) * 2;
+    nota(pn(m), 0.6, 0.16, i * 0.25);
+    if (i % 2 === 0) nota(pn(m) / 2, 0.8, 0.07, i * 0.25);
+  });
+
+  // ouvir: lê a frente, espera ela pensar, vira, lê o verso e passa
+  const [ouvindo, setOuvindo] = useState(!!plan.ouvir && temVoz());
+  const [falando, setFalando] = useState(false);
+  const ouvidos = useRef(0);
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    if (!ouvindo || !card || past) return;
+    const z = cala();
+    const frente = card.front, verso = card.back;
+    void (async () => {
+      await dorme(450);
+      if (!valendo(z)) return;
+      setFalando(true);
+      await fala(frente, z);
+      if (!valendo(z)) return;
+      setFalando(false);
+      await dorme(4000);
+      if (!valendo(z)) return;
+      setFlipped(true);
+      setRevealed(true);
+      som('carta3', 0.6);
+      setFalando(true);
+      await fala(verso, z);
+      if (!valendo(z)) return;
+      setFalando(false);
+      await dorme(1800);
+      if (!valendo(z)) return;
+      ouvidos.current++;
+      if (ouvidos.current >= queue.length) {
+        setOuvindo(false);
+        som('chime', 0.5);
+        ui.toast(`Você ouviu ${ouvidos.current} ${ouvidos.current === 1 ? 'cartão' : 'cartões'}`);
+        if (!history.length) onClose();
+        return;
+      }
+      setFlipped(false);
+      setRevealed(false);
+      setQueue((q) => [...q.slice(1), q[0]]);
+      setVez((v) => v + 1);
+    })();
+    return () => { cala(); setFalando(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouvindo, passo, vez]);
+  // com a leitura ligada, a tela não apaga
+  useEffect(() => {
+    if (!ouvindo || !('wakeLock' in navigator)) return;
+    let trava: { release(): Promise<void> } | null = null;
+    let fim = false;
+    navigator.wakeLock.request('screen').then((w) => { if (fim) void w.release(); else trava = w; }).catch(() => undefined);
+    return () => { fim = true; void trava?.release(); };
+  }, [ouvindo]);
+  useEffect(() => { carregaSons(); return () => { cala(); }; }, []);
+
+  const us = useUnidades();
+  const u = card ? us.find((x) => x.decks.some((d) => d.id === card.deckId)) : undefined;
+  const done = total - queue.length;
+  const nm = u && <span className="nm"><PlanIcon name={u.ic} size={23} />{u.n}</span>;
+  const tam = (t: string) => (t.length < 60 ? 28 : t.length < 130 ? 23 : t.length < 260 ? 19 : 16.5);
+  const pauta = (
+    <svg className="pau" viewBox="0 0 360 92" aria-hidden="true">
+      {[22, 34, 46, 58, 70].map((y) => <path key={y} d={`M8 ${y}h344`} stroke="#fff" strokeWidth="2.5" />)}
+      {history.slice(-14).map((h, i) => <circle key={h.at + h.id} cx={28 + (i * 304) / 13} cy={76 - (1 + (h.rating - 1) * 2) * 6} r="8.5" fill={['#f38cb8', '#e2b53c', '#7fa7e8', '#8fb82e'][h.rating - 1]} />)}
+    </svg>
+  );
+  return (
+    <Porta>
+      <div className={`es on ${ouvindo ? 'fon' : ''} ${falando ? 'fal' : ''}`} role="dialog" aria-modal="true" aria-label={`Estudar ${plan.title}`} style={vars(finished ? { c: '#e9d8ff', k: '#5a3d99' } : { c: u?.c ?? '#e9d8ff', k: u?.cor ?? '#5a3d99' })}>
+        {finished ? (
+          <div className="esf">
+            {reviewed > 0 && pauta}
+            <h1>{reviewed ? 'Essa é a música de hoje' : 'Tudo em dia'}</h1>
+            <p className="mut">{reviewed} {reviewed === 1 ? 'cartão' : 'cartões'}, {ok} lembrados{again ? `, ${again} para rever` : ''}. Já está no registro de cada tema.</p>
+            {reviewed > 0 && <button className="bt" onClick={musica}>Ouvir minha música</button>}
+            <button className="bt w" onClick={() => { logSession(); onMore(); }}>Continuar com o Turbo</button>
+            {reviewed > 0 && <button className="bt w" onClick={() => go(1)}>Rever os cartões</button>}
+            <button className="bt w" onClick={() => { som('fecha', 0.7); onClose(); }}>Voltar</button>
           </div>
-        </motion.div>
-      ) : card ? (
-        <>
-          <div className="study-nav">
-            <button className="icon-btn" onClick={() => go(back + 1)} disabled={back >= history.length} aria-label="Cartão anterior" title="Cartão anterior (←)"><Icon name="chevronL" /></button>
-            <span className={`study-where ${past ? 'is-past' : ''}`}>
-              {past ? `Revendo ${back === 1 ? 'o último cartão' : `${back} cartões atrás`}` : `${left} ${left === 1 ? 'cartão restante' : 'cartões restantes'}`}
-            </span>
-            <button className="icon-btn" onClick={() => go(back - 1)} disabled={back === 0} aria-label="Próximo cartão" title="Voltar para frente (→)"><Icon name="chevronR" /></button>
-          </div>
-          <div className="flip-stage" onClick={flip} role="button" aria-label={flipped ? 'Ver a pergunta' : 'Ver a resposta'}>
-            <motion.div className="flip" animate={{ rotateY: flipped ? 180 : 0 }} transition={{ type: 'spring', stiffness: 220, damping: 22 }}>
-              <div className="flip-face flip-front">
-                <span className="flip-tag">Frente{plan.kind !== 'deck' && deckName ? ` · ${deckName}` : ''}</span>
-                <p>{card.front}</p>
-                <span className="flip-hint">{revealed ? 'Clique para ver a resposta de novo' : 'Clique ou aperte espaço para virar'}</span>
+        ) : card ? (
+          <>
+            <div className="est0">
+              <button className="cir" onClick={close} aria-label="Sair">✕</button>
+              <span className="esn">
+                <button onClick={() => go(back + 1)} disabled={back >= history.length} aria-label="Cartão anterior">‹</button>
+                <b>{past ? 'Revendo' : `${Math.min(done + ouvidos.current + 1, total)} de ${total}`}</b>
+                <button onClick={() => go(back - 1)} disabled={back === 0} aria-label="Próximo cartão">›</button>
+              </span>
+              <button className="cir i-fone" aria-label={ouvindo ? 'Parar de ouvir' : 'Ouvir os cartões'} aria-pressed={ouvindo} onClick={() => {
+                if (!temVoz()) return ui.toast('Este navegador não lê em voz alta.');
+                som('bolha');
+                if (!ouvindo) { acordaVoz(); ouvidos.current = 0; } else cala();
+                setOuvindo(!ouvindo);
+              }}><Traco n="fone" /></button>
+            </div>
+            {pauta}
+            <div className="pal" ref={palco}>
+              <div key={passo} className={`ec ${flipped ? 'v' : ''}`} role="button" tabIndex={0} aria-label={flipped ? 'Ver a pergunta' : 'Ver a resposta'} onClick={flip}>
+                <div>{nm}<div className="ecr">{u && card.front.length < 90 && <span className="cir eci"><PlanIcon name={u.ic} size={78} /></span>}<h2 style={{ fontSize: tam(card.front) }}>{card.front}</h2></div></div>
+                <div>{nm}<div className="ecr"><h2 style={{ fontSize: Math.min(24, tam(card.back)) }}>{card.back}</h2></div></div>
               </div>
-              <div className="flip-face flip-back">
-                <span className="flip-tag">Verso</span>
-                <p>{card.back}</p>
-                <span className="flip-hint">Clique para ver a pergunta</span>
-              </div>
-            </motion.div>
-          </div>
-          {past ? (
-            <p className="study-past-note muted small">
-              {canChange ? 'Você respondeu com a nota marcada. Escolha outra para trocar, ou toque na seta › para seguir.' : 'Este cartão foi respondido de novo depois; aqui é só para rever.'}
-            </p>
-          ) : (
-            <p className="study-past-note muted small">{revealed ? 'Como foi?' : 'Pense na resposta e vire o cartão.'} Se parar no meio, o resto fica guardado para depois.</p>
-          )}
-          <div className={`ratings ${revealed ? 'is-on' : ''}`}>
-            {([1, 2, 3, 4] as Rating[]).map((g) => (
-              <button
-                key={g}
-                className={`rate rate-${g} ${past?.rating === g ? 'is-chosen' : ''}`}
-                disabled={!revealed || (!!past && !canChange)}
-                onClick={() => answer(g)}
-              >
-                <span className="rate-l">{RATING_LABEL[g]}</span>
-                <span className="rate-t">{previewLabel(past ? past.prev : card.fsrs, g)}</span>
-                <span className="rate-k" aria-hidden="true">{g}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
-    </motion.div>
+              <div className="ouvn">{Array.from({ length: 13 }, (_, i) => <i key={i} style={vars({ i: (i * 5) % 7 })} />)}</div>
+            </div>
+            {past && <p className="mut esp2">{canChange ? 'Escolha outra nota para trocar a sua.' : 'Este cartão foi respondido de novo depois.'}</p>}
+            <div className={`no4 ${revealed ? '' : 'of4'}`}>
+              {([1, 2, 3, 4] as Rating[]).map((g) => (
+                <button key={g} className={past?.rating === g ? 'foi' : ''} disabled={!!past && !canChange} style={vars({ c: ['#fbd3e3', '#fff0b0', '#d5e6ff', '#e2f2a0'][g - 1] })} onClick={() => answer(g)}>{RATING_LABEL[g]}<small>{previewLabel(past ? past.prev : card.fsrs, g)}</small></button>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+    </Porta>
   );
 }

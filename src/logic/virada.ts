@@ -26,6 +26,7 @@ export function viradaSnapshot(d: DataSnapshot, hoje: string): { next: DataSnaps
     chapters: [], missions: [], topics, sessions, notes: [], events,
     decks: [], cards: [], errnotes: [], macetes: [],
     yasland: [], // Yas Quest (questões, dossiês, revisões, progresso)
+    estudo: [], // questões e pontos importados por tema
     settings,
   };
   return {

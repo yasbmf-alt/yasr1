@@ -9,6 +9,8 @@ import { addDays, fmtLong, fmtMinutes, fmtShort, today, uid, weekStart } from '.
 import { occurrences } from '../logic/agenda';
 import { Diagnostico } from './Diagnostico';
 import { Correcao } from './Correcao';
+import { SimHome } from './sim/Inicio';
+import { som } from '../logic/sons';
 import { ErrorGroups } from '../components/ErrorGroups';
 import { AreaErrors } from '../components/AreaErrors';
 import { areaWrong, categorized, finalizeGroup, isMistake, linkTopics, withItems } from '../logic/simErrors';
@@ -69,15 +71,16 @@ export function Simulados() {
         </div>
       </header>
 
-      <div className="seg seg-tabs" role="tablist" aria-label="Seções">
-        <button role="tab" aria-selected={tab === 'inicio'} className={tab === 'inicio' ? 'is-on' : ''} onClick={() => pickTab('inicio')}>Início</button>
-        <button role="tab" aria-selected={tab === 'provas'} className={tab === 'provas' ? 'is-on' : ''} onClick={() => pickTab('provas')}>Gráficos</button>
-        <button role="tab" aria-selected={tab === 'corr'} className={tab === 'corr' ? 'is-on' : ''} onClick={() => pickTab('corr')}>Correções</button>
-        <button role="tab" aria-selected={tab === 'diag'} className={tab === 'diag' ? 'is-on' : ''} onClick={() => pickTab('diag')}>🧠 Meu Diagnóstico</button>
+      <div className="mz">
+        <div className="sg" role="tablist" aria-label="Seções">
+          {([['inicio', 'Início'], ['provas', 'Gráficos'], ['corr', 'Correções'], ['diag', 'Diagnóstico']] as const).map(([id, n]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { som('folha1', 0.6, 1.1); pickTab(id); }}>{n}</button>
+          ))}
+        </div>
       </div>
 
       {tab === 'inicio' ? (
-        <SimHome list={list} onNew={() => setEditing('new')} onCorr={openCorr} onTab={pickTab} />
+        <SimHome list={list} meta={simGoal(today())[1]} onNew={() => setEditing('new')} onCorr={openCorr} onDiag={() => pickTab('diag')} />
       ) : tab === 'diag' ? (
         <Diagnostico
           onCorrect={(id) => {
@@ -111,139 +114,6 @@ export function Simulados() {
 
       <SimuladoForm value={editing} onClose={() => setEditing(null)} />
       <EventEditor draft={agendaDraft} onClose={() => setAgendaDraft(null)} />
-    </div>
-  );
-}
-
-// ── Início ────────────────────────────────────────────────────
-
-function SimHome({ list, onNew, onCorr, onTab }: { list: Simulado[]; onNew: () => void; onCorr: (id: string) => void; onTab: (t: SimTab) => void }) {
-  const { data } = useStore();
-  const t = today();
-  const ps = list.map((s) => pct(s.correct, s.total)).filter((x): x is number => x != null);
-  const avg = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
-  const best = ps.length ? Math.max(...ps) : null;
-  const [, goal, goalLabel] = simGoal(t);
-  const errsOf = (s: Simulado) => s.errors?.reduce((a, g) => a + (g.items?.length ?? 0), 0) ?? s.wrongTopics.length;
-  const pending = list.filter((s) => !s.correctionDoneAt && errsOf(s) > 0);
-  const next = useMemo(() => {
-    const ev = occurrences(data.events.filter((e) => e.type === 'simulado'), t, addDays(t, 90)).map((o) => ({ date: o.date, name: o.ev.title || 'Simulado' }));
-    const ms = data.missions.filter((m) => m.kind === 'simulado' && m.scheduledDate && m.scheduledDate >= t).map((m) => ({ date: m.scheduledDate!, name: m.label }));
-    return [...ev, ...ms].sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
-  }, [data.events, data.missions, t]);
-  const days = next ? Math.round((new Date(`${next.date}T12:00:00`).getTime() - new Date(`${t}T12:00:00`).getTime()) / 864e5) : null;
-  // linha da evolução
-  const W = 300, H = 70;
-  const lo = Math.max(0, Math.min(goal, ...ps) - 0.06);
-  const hi = Math.min(1, Math.max(goal, ...ps) + 0.06);
-  const yv = (v: number) => H - 8 - ((v - lo) / Math.max(0.01, hi - lo)) * (H - 16);
-  const pts = ps.map((v, i) => [ps.length === 1 ? W / 2 : 12 + (i / (ps.length - 1)) * (W - 24), yv(v)] as const);
-  return (
-    <div className="sh">
-      <section className="sh-hero">
-        <div className="sh-next">
-          <small>PRÓXIMO SIMULADO</small>
-          {next ? (
-            <>
-              <b>{next.name}</b>
-              <span>{fmtLong(next.date)}</span>
-            </>
-          ) : (
-            <><b>Nada agendado</b><span>Marque um na agenda quando quiser</span></>
-          )}
-        </div>
-        {days != null && <div className="sh-cd"><b>{days === 0 ? 'Hoje' : days}</b>{days === 0 ? '' : days === 1 ? 'Dia' : 'Dias'}</div>}
-      </section>
-
-      <div className="sh-kpis">
-        <motion.div className="k-done" whileHover={{ y: -6 }} whileTap={{ y: -10, scale: 1.04 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
-          <i className="k-ic">✓</i><b>{list.length}</b><span>Feitos</span>
-        </motion.div>
-        <motion.div
-          className={`k-avg ${avg != null && avg >= goal ? 'is-ok' : 'is-low'}`}
-          whileHover={avg != null && avg < goal ? { x: [0, -4, 4, -3, 3, 0] } : { y: -6 }}
-          whileTap={avg != null && avg < goal ? { x: [0, -4, 4, -3, 3, 0] } : { y: -10 }}
-          transition={{ duration: 0.45 }}
-          title={avg == null ? '' : avg >= goal ? 'Meta batida!' : `Faltam ${Math.round((goal - avg) * 100)} pontos para a meta`}
-        >
-          <i className="k-ic">{avg != null && avg >= goal ? '🎯' : '📈'}</i>
-          <b>{fmtPct(avg)}</b><span>Média</span>
-          <span className="k-meter"><i style={{ width: `${Math.min(100, ((avg ?? 0) / goal) * 100)}%` }} /></span>
-          <small>Meta {Math.round(goal * 100)}% {goalLabel}</small>
-          {avg != null && avg < goal && <em className="k-tip">Podemos melhorar! 💪 Faltam {Math.round((goal - avg) * 100)} pontos</em>}
-          {avg != null && avg >= goal && <em className="k-tip ok">Meta batida! 🎉</em>}
-        </motion.div>
-        <motion.div className="k-best" whileHover={{ y: -6, rotate: -2 }} whileTap={{ y: -10 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
-          <i className="k-ic">🏆</i><b>{fmtPct(best)}</b><span>Melhor</span>
-        </motion.div>
-        <motion.div className={pending.length ? 'k-open' : 'k-ok'} whileHover={{ y: -6 }} whileTap={{ y: -10 }} transition={{ type: 'spring', stiffness: 500, damping: 12 }}>
-          {pending.length ? <><i className="k-ic">🔍</i><b>{pending.length}</b><span>Correções abertas</span></> : <><span className="k-stamp">✓</span><span>Tudo corrigido</span></>}
-        </motion.div>
-      </div>
-
-      {ps.length > 1 && (
-        <section className="sh-trend">
-          <div className="sh-trend-h"><b>Sua evolução</b><button className="link" onClick={() => onTab('provas')}>Ver gráficos ›</button></div>
-          <svg viewBox={`0 0 ${W} ${H}`} aria-label="Evolução dos acertos">
-            <line x1="0" x2={W} y1={yv(goal)} y2={yv(goal)} className="goal" />
-            <motion.polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" className="ln" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1 }} />
-            {pts.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="4" className="pt" /><text x={x} y={y - 8} textAnchor="middle" className="pv">{Math.round(ps[i] * 100)}</text></g>)}
-          </svg>
-          <small>{`Linha tracejada: meta de ${Math.round(goal * 100)}% ${goalLabel}`}</small>
-        </section>
-      )}
-
-      <div className="sh-list-h">
-        <h2>Seus simulados</h2>
-        <button className="btn btn-primary btn-sm" onClick={onNew}><Icon name="plus" size={16} /> Registrar</button>
-      </div>
-      {!list.length && <p className="muted">Nenhum simulado ainda. Quando fizer o primeiro, ele aparece aqui com o resultado e a correção.</p>}
-      <div className="sh-list">
-        {[...list].reverse().map((s, i) => {
-          const v = pct(s.correct, s.total);
-          const done = !!s.correctionDoneAt;
-          const errs = errsOf(s);
-          return (
-            <motion.article key={s.id} className={`sh-tk ${done ? 'is-done' : ''} ${v != null && v >= goal ? 'is-goal' : ''}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} whileHover={{ y: -3 }}>
-              <div className="sh-tk-l">
-                <span className="sh-adm">ADMIT ONE · SESSÃO DE PROVA</span>
-                <b>{s.name}</b>
-                <div className="sh-meta">
-                  <span><small>Data</small>{fmtShort(s.date)}</span>
-                  <span><small>Questões</small>{s.total ?? '—'}</span>
-                  {s.minutes ? <span><small>Tempo</small>{fmtMinutes(s.minutes)}</span> : null}
-                </div>
-                <div className="sh-areas">
-                  {BIG_AREAS.map((a) => {
-                    const av = pct(s.areas?.[a]?.correct, s.areas?.[a]?.total);
-                    return av == null ? null : (
-                      <span key={a} title={`${AREA_CHART[a].label}: ${fmtPct(av)}`} className={av >= goal ? 'up' : ''} style={{ ['--ac' as string]: AREA_CHART[a].color }}>
-                        {AREA_CHART[a].short.slice(0, 3)} <b>{Math.round(av * 100)}</b>
-                      </span>
-                    );
-                  })}
-                </div>
-                {!done && <button className="sh-go" onClick={() => onCorr(s.id)}>{errs ? `Corrigir ${errs} erros ›` : 'Abrir correção ›'}</button>}
-                {done && <button className="sh-go ghost" onClick={() => onCorr(s.id)}>Rever correção ›</button>}
-              </div>
-              <div className="sh-tk-r">
-                <small>POLTRONA</small>
-                <b>{fmtPct(v)}</b>
-                <small>{s.correct ?? '—'} de {s.total ?? '—'}</small>
-                <span className="sh-code" aria-hidden="true" />
-              </div>
-              {done && (
-                <motion.span className="sh-stamp" initial={{ scale: 2.2, opacity: 0, rotate: -30 }} animate={{ scale: 1, opacity: 1, rotate: -14 }} transition={{ delay: 0.3 + i * 0.06, type: 'spring', stiffness: 300, damping: 14 }}>
-                  CORRIGIDO<small>{fmtShort(s.correctionDoneAt!)}</small>
-                </motion.span>
-              )}
-            </motion.article>
-          );
-        })}
-      </div>
-      {list.length > 0 && (
-        <button className="sh-diag" onClick={() => onTab('diag')}>🧠 <span><b>Meu Diagnóstico</b><small>O que os seus erros dizem e o que fazer agora</small></span> ›</button>
-      )}
     </div>
   );
 }

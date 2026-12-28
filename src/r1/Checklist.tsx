@@ -1,105 +1,119 @@
 // Checklist "o que cai" de um tema do plano. Fica guardado no próprio tema,
 // então é o mesmo na aba R1 e dentro da missão.
-import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../data/store';
 import { Icon } from '../components/Icon';
 import { burst } from '../logic/fx';
 import { play } from '../logic/sound';
-import { checkedOf, newTopic, planRows, specOf, themeByKey, topicOfTheme, TOTAL_PSU, type PlanTheme } from './plano';
+import { som } from '../logic/sons';
 import { today } from '../logic/dates';
+import { isRare } from './Caderno';
+import { RANK } from './dias';
+import { calmo, confete, ini, Porta, useTela, vars } from './mz';
+import { checkedOf, newTopic, planRows, specOf, THEMES, topicOfTheme, type PlanTheme } from './plano';
 
-export function Checklist({ theme }: { theme: PlanTheme }) {
+/** marca itens do checklist; ao completar o tema, imprime o cupom (renderize `cupom` onde usar) */
+export function useMarcar(theme: PlanTheme, aoGuardar?: () => void) {
   const { data, snapshot, saveTopic } = useStore();
-  const topic = topicOfTheme(data.topics, theme.k);
-  const on = new Set(checkedOf(theme, topic));
-  const [receipt, setReceipt] = useState(false);
-
-  const toggle = (item: string, e: React.MouseEvent) => {
+  const on = new Set(checkedOf(theme, topicOfTheme(data.topics, theme.k)));
+  const [aberto, setAberto] = useState(false);
+  /** devolve true quando acabou de marcar */
+  const marca = (item: string) => {
     // lê a versão mais nova do tema: toques seguidos não se atropelam
     const cur = topicOfTheme(snapshot().topics, theme.k) ?? newTopic(theme);
-    const had = cur.checks?.includes(item);
+    const had = !!cur.checks?.includes(item);
     const checks = had ? (cur.checks ?? []).filter((x) => x !== item) : [...(cur.checks ?? []), item];
     saveTopic({ ...cur, checks });
-    if (had) play('uncheck');
+    if (had) som('borracha', 0.5);
     else {
-      const full = theme.it.every((x) => checks.includes(x));
-      play(full ? 'check' : 'pop');
-      burst(e, full ? 'confete' : 'brilho', full ? 16 : 5);
-      if (full) setTimeout(() => setReceipt(true), 450);
+      som('lapis', 1);
+      som('bolhona', 0.5, 0.8 + checks.length * 0.07, 0.13);
+      if (theme.it.every((x) => checks.includes(x))) { som('magia', 0.5, 1, 0.2); setTimeout(() => setAberto(true), 650); }
     }
+    return !had;
   };
+  return { on, marca, cupom: aberto ? <Cupom theme={theme} onClose={() => { setAberto(false); aoGuardar?.(); }} /> : null };
+}
 
+export function Checklist({ theme }: { theme: PlanTheme }) {
+  const { on, marca, cupom } = useMarcar(theme);
   return (
     <>
-    <Receipt theme={theme} open={receipt} onClose={() => setReceipt(false)} />
-    <ul className="r1-checks">
-      {theme.it.map((x) => (
-        <li key={x}>
-          <button type="button" role="checkbox" aria-checked={on.has(x)} className={`r1-check ${on.has(x) ? 'is-on' : ''}`} onClick={(e) => toggle(x, e)}>
-            <span className="r1-box">{on.has(x) && <Icon name="check" size={12} />}</span>
-            <span>{x}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
+      {cupom}
+      <ul className="r1-checks">
+        {theme.it.map((x) => (
+          <li key={x}>
+            <button type="button" role="checkbox" aria-checked={on.has(x)} className={`r1-check ${on.has(x) ? 'is-on' : ''}`} onClick={(e) => { const el = e.currentTarget; if (marca(x)) burst(el, 'brilho', 5); }}>
+              <span className="r1-box">{on.has(x) && <Icon name="check" size={12} />}</span>
+              <span>{x}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
 
-const RARE_MIN = [...themeByKey.values()].map((t) => t.p).sort((a, b) => b - a)[Math.floor(themeByKey.size * 0.2)] ?? 99;
-const RANK = new Map([...themeByKey.values()].sort((a, b) => b.p - a.p || b.i - a.i).map((t, i) => [t.k, i + 1]));
-
-/** cupom que sai da impressora quando ela completa o checklist de um tema */
-function Receipt({ theme, open, onClose }: { theme: PlanTheme; open: boolean; onClose: () => void }) {
+/** cupom que sai da impressora, ganha carimbo e vira aviãozinho quando ela guarda */
+function Cupom({ theme, onClose }: { theme: PlanTheme; onClose: () => void }) {
   const { data } = useStore();
-  const row = open ? planRows(data).find((r) => r.t.k === theme.k) : undefined;
-  const sp = specOf.get(theme.e);
-  React.useEffect(() => {
-    if (!open) return;
-    play('paper');
-    const id = setTimeout(() => play('check'), 1700);
+  const row = planRows(data).find((r) => r.t.k === theme.k);
+  const papel = useRef<HTMLDivElement>(null);
+  const saida = useRef<HTMLDivElement>(null);
+  const indo = useRef(false);
+  const guarda = () => {
+    if (indo.current) return;
+    indo.current = true;
+    som('rasga', 0.8);
+    const p = papel.current;
+    if (!p || calmo()) return onClose();
+    p.style.animation = 'none';
+    if (saida.current) saida.current.style.overflow = 'visible';
+    som('aviao', 0.6, 1, 0.42);
+    const a = p.animate(
+      [{}, { transform: 'translateY(22px) rotate(4deg)', offset: 0.25 }, { transform: 'translateY(40px) scale(.5,.25) rotate(-6deg)', offset: 0.6 }, { transform: 'translate(-34vw,70vh) scale(.08) rotate(-60deg)', opacity: 0.6 }],
+      { duration: 850, easing: 'ease-in-out', fill: 'forwards' },
+    );
+    a.onfinish = () => { som('carimbo', 0.8); onClose(); };
+  };
+  useTela(true, guarda);
+  useEffect(() => {
+    if (calmo()) { som('carimbo', 0.9); return; }
+    for (let i = 0; i < 5; i++) som('impressora', 0.5, 1.1, i * 0.33);
+    const id = setTimeout(() => {
+      som('carimbo', 1, 0.8);
+      som('festa', 0.7, 1, 0.12);
+      confete(window.innerWidth * 0.65, window.innerHeight * 0.7);
+      ini(saida.current, [{ transform: 'translateY(9px)' }, { transform: 'translateY(-3px)' }, {}], { duration: 220 });
+    }, 1980);
     return () => clearTimeout(id);
-  }, [open]);
-  const d = today();
-  const lines: [string, string][] = [
-    ...theme.it.map((x) => [`✓ ${x}`, `${theme.p >= RARE_MIN && theme.p > 0 ? 20 : 10} pts`] as [string, string]),
-  ];
-  return createPortal(
-    <AnimatePresence>
-      {open && (
-        <motion.div className="rc-over" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-          <div className="rc-wrap" onClick={(e) => e.stopPropagation()}>
-            <div className="rc-printer"><span className="rc-led" /><span className="rc-slot" /></div>
-            <div className="rc-clip">
-              <motion.div className="rc-paper" initial={{ y: '-100%' }} animate={{ y: 0 }} exit={{ y: '-100%' }} transition={{ duration: 1.4, ease: [0.3, 0.6, 0.4, 1] }} style={{ ['--k' as string]: sp?.k }}>
-                <p className="rc-brand">Yas R1</p>
-                <p className="rc-sub">Cupom do tema · {d.split('-').reverse().join('/')}</p>
-                <h3>{theme.n}</h3>
-                <p className="rc-sub">{theme.e}</p>
-                <hr />
-                {lines.map(([a, b]) => <div key={a} className="rc-row"><span>{a}</span><span>{b}</span></div>)}
-                <hr />
-                <div className="rc-row"><span>Cai no PSU</span><span>{theme.p} questões</span></div>
-                <div className="rc-row"><span>Peso na prova</span><span>{((theme.p / TOTAL_PSU) * 100).toFixed(1).replace('.', ',')}%</span></div>
-                <div className="rc-row"><span>Ranking</span><span>{RANK.get(theme.k)}º de {themeByKey.size}</span></div>
-                {row && row.questions > 0 && <div className="rc-row"><span>Suas questões</span><span>{row.correct}/{row.questions}</span></div>}
-                <hr />
-                <div className="rc-row rc-total"><span>Checklist</span><span>{theme.it.length}/{theme.it.length}</span></div>
-                <span className="rc-bar" aria-hidden="true" />
-                <p className="rc-thanks">obrigada pela preferência, futura R1 💗</p>
-                <motion.span className="rc-stamp" initial={{ scale: 2.4, opacity: 0, rotate: -35 }} animate={{ scale: 1, opacity: 1, rotate: -12 }} transition={{ delay: 1.6, type: 'spring', stiffness: 320, damping: 14 }}>
-                  COMPLETO ✓
-                </motion.span>
-              </motion.div>
-            </div>
-            <button className="rc-close" onClick={onClose}>Guardar cupom</button>
+  }, []);
+  const n = theme.it.length;
+  const pt = isRare(theme) ? 20 : 10;
+  return (
+    <Porta>
+      <div className="cu on" role="dialog" aria-modal="true" aria-label={`Cupom de ${theme.n}`} style={vars({ k: specOf.get(theme.e)?.k ?? '#2e4a7f' })}>
+        <div className="im" />
+        <div className="cl" ref={saida}>
+          <div className="pa" ref={papel}>
+            <h2>Yas R1</h2>
+            <p style={{ justifyContent: 'center' }} className="mut">Cupom do tema, {today().split('-').reverse().join('/')}</p>
+            <h2 style={{ color: 'var(--k)', fontSize: 20, marginTop: 8 }}>{theme.n}</h2>
+            <hr />
+            {theme.it.map((x) => <p key={x}><span>✓ {x}</span><b>{pt} pts</b></p>)}
+            <hr />
+            <p><span>Cai no PSU</span><b>{theme.p} questões</b></p>
+            <p><span>Ranking</span><b>{RANK.get(theme.k)}º de {THEMES.length}</b></p>
+            {row && row.questions > 0 && <p><span>Suas questões</span><b>{row.correct}/{row.questions}</b></p>}
+            <p style={{ fontSize: 15 }}><b>Checklist</b><b>{n}/{n}</b></p>
+            <i className="cb" />
+            <p className="obg" style={{ display: 'block' }}>obrigada pela preferência, futura R1</p>
+            <span className="cmpz">COMPLETO ✓</span>
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    document.body,
+        </div>
+        <button className="bt w" style={{ width: 'auto', padding: '0 26px', marginTop: 8, flex: 'none' }} onClick={guarda}>Guardar cupom</button>
+      </div>
+    </Porta>
   );
 }
 

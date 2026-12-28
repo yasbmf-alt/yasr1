@@ -1,7 +1,7 @@
 import type { YlDoc } from '../yasland/types';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveAssetUrl } from '../platform/platform';
-import type { Collection, ErrorGroup, Activity, AgendaEvent, Chapter, DataSnapshot, Deck, ErrNote, Flashcard, Letter, Macete, Mission, Note, Session, Settings, Simulado, Topic, Voucher } from '../types';
+import type { Collection, ErrorGroup, Activity, AgendaEvent, Chapter, DataSnapshot, Deck, ErrNote, Flashcard, Letter, Macete, Mission, Note, Session, Settings, Simulado, TemaEstudo, Topic, Voucher } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import { createRepo, type Repo, type RepoMode } from './repo';
 import { makeDemo } from './demo';
@@ -49,6 +49,7 @@ interface Store {
   deleteSession(id: string): void;
   saveSettings(p: Partial<Settings>): void;
   saveYl(d: YlDoc): void;
+  saveEstudo(d: TemaEstudo): void;
   deleteYl(id: string): void;
   saveMany(docs: { col: Collection; doc: { id: string } & Record<string, unknown> }[]): void;
   replaceAll(d: DataSnapshot): Promise<void>;
@@ -256,6 +257,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       },
       saveSettings: (p) => put('meta', { ...cur().settings, ...p, id: 'settings' }),
+      saveEstudo: (d) => put('meta', d),
       saveYl: (d) => put('meta', d as unknown as { id: string }),
       deleteYl: (id) => remove('meta', id),
       saveMany: (docs) => repo.current?.putMany(docs),

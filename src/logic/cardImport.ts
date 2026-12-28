@@ -42,7 +42,7 @@ export function parseJSON(text: string): { cards: RawCard[]; deckName?: string }
 }
 
 /** CSV com aspas, separador detectado (tab, ponto e vírgula ou vírgula). */
-export function parseCSV(text: string): RawCard[] {
+export function linhasCSV(text: string): string[][] {
   const firstLine = text.split(/\r?\n/).find((l) => l.trim()) ?? '';
   const semi = firstLine.match(/;/g)?.length ?? 0;
   const comma = firstLine.match(/,/g)?.length ?? 0;
@@ -75,7 +75,11 @@ export function parseCSV(text: string): RawCard[] {
     row.push(field);
     rows.push(row);
   }
-  const clean = rows.filter((r) => r.some((c) => c.trim()));
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+
+export function parseCSV(text: string): RawCard[] {
+  const clean = linhasCSV(text);
   if (!clean.length) return [];
   const head = clean[0].map((c) => c.toLowerCase().trim());
   let fi = 0;
