@@ -3905,3 +3905,7 @@ html.corr-wide .corr-log .cw-clock { font-size: 20px; }
 .paint-tabs button.is-on { box-shadow: inset 0 0 0 2.5px var(--fg); background: var(--surface); }
 .paint-trio { display: flex; gap: 2px; }
 .paint-trio i { width: 12px; height: 24px; border-radius: 0 6px 6px 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+
+.login-pass { position: relative; display: block; }
+.login-pass input { width: 100%; padding-right: 48px; }
+.login-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; font-size: 18px; cursor: pointer; padding: 6px; }

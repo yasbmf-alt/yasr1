@@ -24,8 +24,8 @@ export async function currentSession(): Promise<Session | null> {
   return data.session ?? null;
 }
 
-export function onAuthChange(fn: (s: Session | null) => void) {
-  const { data } = sb().auth.onAuthStateChange((_e, s) => fn(s));
+export function onAuthChange(fn: (s: Session | null, event?: string) => void) {
+  const { data } = sb().auth.onAuthStateChange((e, s) => fn(s, e));
   return () => data.subscription.unsubscribe();
 }
 

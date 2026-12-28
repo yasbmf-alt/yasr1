@@ -6,6 +6,10 @@ import { supa } from '../platform/platform';
 
 type Mode = 'entrar' | 'criar' | 'esqueci' | 'nova-senha';
 
+// o link do e-mail chega com "type=recovery" no endereço; o Supabase limpa o
+// endereço logo ao abrir, então guardamos antes se veio do "esqueci a senha"
+const CAME_TO_RESET = typeof location !== 'undefined' && /type=recovery|nova-senha/.test(location.hash + location.search);
+
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<'checking' | 'out' | 'in' | 'recovery'>('checking');
   const [uid, setUid] = useState<string | null>(null);
@@ -15,8 +19,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     void supa()!.then(async (m) => {
       const s = await m.currentSession();
       setUid(s?.user.id ?? null);
-      setState(s ? (location.hash.includes('nova-senha') ? 'recovery' : 'in') : 'out');
-      off = m.onAuthChange((ns) => {
+      setState(s ? (CAME_TO_RESET || location.hash.includes('nova-senha') ? 'recovery' : 'in') : 'out');
+      off = m.onAuthChange((ns, event) => {
         const id = ns?.user.id ?? null;
         setUid((prev) => {
           // trocou de conta ou saiu: recarrega para não misturar dados
@@ -24,7 +28,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           return id;
         });
         if (!ns) setState('out');
-        else if (location.hash.includes('nova-senha')) setState('recovery');
+        else if (event === 'PASSWORD_RECOVERY' || location.hash.includes('nova-senha')) setState('recovery');
         else setState((st) => (st === 'out' ? 'in' : st));
       });
     });
@@ -48,6 +52,7 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
   const [mode, setMode] = useState<Mode>(initial);
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'erro' | 'ok'; text: string } | null>(null);
 
@@ -57,7 +62,7 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
     setMsg(null);
     const m = await supa()!;
     let err: string | null = null;
-    if (mode === 'entrar') err = await m.signIn(email.trim(), pass);
+    if (mode === 'entrar') err = await m.signIn(email.trim().toLowerCase(), pass);
     else if (mode === 'criar') {
       err = await m.signUp(email.trim(), pass);
       if (err === 'confirm') {
@@ -67,13 +72,16 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
         return;
       }
     } else if (mode === 'esqueci') {
-      err = await m.resetPassword(email.trim());
+      err = await m.resetPassword(email.trim().toLowerCase());
       if (!err) {
         setBusy(false);
         setMsg({ tone: 'ok', text: 'Se esse e-mail tiver conta, chegou um link para criar uma senha nova.' });
         return;
       }
-    } else if (mode === 'nova-senha') err = await m.updatePassword(pass);
+    } else if (mode === 'nova-senha') {
+      err = await m.updatePassword(pass);
+      if (!err) setMsg({ tone: 'ok', text: 'Senha nova salva! 💛' });
+    }
     setBusy(false);
     if (err) setMsg({ tone: 'erro', text: err });
     else onDone();
@@ -95,13 +103,16 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
         {mode !== 'nova-senha' && (
           <label className="field">
             <span className="field-label">E-mail</span>
-            <input id="login-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="login-email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
         )}
         {mode !== 'esqueci' && (
           <label className="field">
             <span className="field-label">{mode === 'nova-senha' ? 'Senha nova' : 'Senha'}</span>
-            <input id="login-pass" type="password" autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'} required minLength={mode === 'entrar' ? 1 : 8} value={pass} onChange={(e) => setPass(e.target.value)} />
+            <span className="login-pass">
+              <input id="login-pass" type={show ? 'text' : 'password'} autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} required minLength={mode === 'entrar' ? 1 : 8} value={pass} onChange={(e) => setPass(e.target.value)} />
+              <button type="button" className="login-eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Esconder a senha' : 'Mostrar a senha'}>{show ? '🙈' : '👁️'}</button>
+            </span>
           </label>
         )}
         {msg && <p className={msg.tone === 'erro' ? 'form-error' : 'login-ok'} role="alert">{msg.text}</p>}
