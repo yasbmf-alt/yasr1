@@ -446,3 +446,40 @@
 }
 .cdn .er~.er { display: none !important; }
 .cdn .er div span { align-self: center; margin-left: auto; font: 700 12.5px var(--B); color: var(--mut); white-space: nowrap; }
+
+/* quadrado aberto: letra menor, para o resumo aparecer inteiro */
+.cdn .zp, .cdn .med { --base: 15px; }
+.cdn .zm .ed, .cdn .med .ed { --l: calc(var(--fz, var(--base)) * 1.6); font-size: var(--fz, var(--base)); line-height: var(--l); }
+.cdn .zm .ed { background: repeating-linear-gradient(transparent 0 calc(var(--l) - 1px), var(--ln) calc(var(--l) - 1px) var(--l)); min-height: 96px; margin: 0 -18px; padding: 0 18px; }
+.cdn .zm .fi header { padding: 9px 9px 7px 18px; gap: 10px; min-height: 0; }
+.cdn .zm .fi header em { width: 42px; height: 42px; }
+.cdn .zm .fi header em svg { width: 25px; height: 25px; }
+.cdn .zm .fi h2 { font-size: 20px; }
+.cdn .zm .fi h2 small { font-size: 12px; margin-top: 2px; }
+.cdn .zm .cor { padding: 8px 18px 0; }
+.cdn .zm .er { padding: 8px 11px; margin-bottom: 7px; }
+.cdn .zm .er small { font-size: 12px; }
+.cdn .zm .er b { font-size: 14px; margin: 0 0 6px; }
+.cdn .zm .er button { min-height: 40px; font-size: 13px; }
+.cdn .zm .lin { padding: 4px 18px 7px; }
+/* ordem dos temas, na abertura de cada área */
+.cdn .ord { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin: 2px 0 8px; padding: 3px; border-radius: 21px; background: rgba(255,255,255,.55); }
+.cdn .ord button { min-height: 38px; border-radius: 18px; padding: 0 6px; font: 800 13px/1.1 var(--B); text-align: center; color: #5d5774; }
+.cdn .ord button.on { background: #fff; color: var(--k); box-shadow: var(--so); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cdn .zp, .cdn .med { --base: 14.5px; }
+  .cdn .zm .ed { min-height: 60px; }
+  .cdn .zm .fi header { padding: 5px 8px 4px 18px; }
+  .cdn .zm .fi header em { width: 34px; height: 34px; }
+  .cdn .zm .er b { margin: 0; }
+  .cdn .ord { margin: 0 0 4px; }
+  .cdn .ord button { min-height: 34px; }
+}
+@media (min-width: 700px) and (min-height: 600px) {
+  .cdn .zp { --base: 17px; }
+  .cdn .zm .fi h2 { font-size: 24px; }
+  .cdn .zm .fi header em { width: 50px; height: 50px; }
+  .cdn .ord { max-width: 420px; }
+  .cdn .ord button { min-height: 42px; font-size: 14.5px; }
+}
+.cdn .zm.kb .ed { min-height: 0; }

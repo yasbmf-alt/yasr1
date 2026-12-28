@@ -6,7 +6,9 @@ import { papel, som, type Som } from '../logic/sons';
 export interface AreaCad { id: string; nn: string; ic: string; c: string; b: string; k: string }
 export interface TemaCad { k: string; n: string; a: string; e: string; p: number; ic: string }
 export interface Vivo { txt: string; ok: boolean; d: string; err: { t: string; o: string }[] } // o que muda em cada tema
+export type Ordem = 'plano' | 'cai'; // dia do plano ou o que mais cai
 export interface Acoes {
+  ordem(o: Ordem): void;
   grava(k: string, html: string): void;
   visto(k: string, ponto: string): void;
   fechou(): void;
@@ -56,7 +58,7 @@ const CASCO = `<div class="tela cad"><div class="topo"><button class="r sair" ar
 <div class="zm"><div class="fi" role="dialog" aria-modal="true"><div class="zp" style="display:contents"></div><div class="est">${ESTOJO}</div></div><div class="resp"><button class="bt w" data-r="0">Preciso rever</button><button class="bt l" data-r="1">Lembrei</button></div></div>
 <div class="dica" role="status"></div><div class="med"></div><div class="medida"></div>`;
 
-export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: string, s: number) => string, vivos0: Map<string, Vivo>, acoes: Acoes) {
+export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: string, s: number) => string, vivos0: Map<string, Vivo>, ordem0: Ordem, acoes: Acoes) {
   const raiz = document.createElement('div');
   raiz.className = 'cdn tudo';
   raiz.innerHTML = CASCO;
@@ -72,22 +74,34 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
   const V = (k: string): Vivo => vivos.get(k) ?? { txt: '', ok: false, d: '', err: [] };
   const escrito = (k: string) => !!semTag(V(k).txt);
   const TK = new Map(temas.map((t) => [t.k, t]));
-  const PG: Pag[] = [];
+  let PG: Pag[] = [], at = 0, pena = 0;
   const inicio = new Map<string, number>(); // página em que cada área abre
   const pagDe = new Map<string, number>();
   const corDe = new Map<string, number>();
-  const poe = (p: Omit<Pag, 'i'>) => PG.push({ ...p, i: PG.length });
-  for (const a of areas) {
-    const l = temas.filter((t) => t.a === a.id);
-    if (PG.length % 2) poe({ a, vazia: true }); // a abertura da área fica sempre à esquerda
-    inicio.set(a.id, PG.length);
-    poe({ a, dv: l });
-    l.forEach((t, i) => { corDe.set(t.k, i % 5); pagDe.set(t.k, PG.length + Math.floor(i / 4)); });
-    for (let i = 0; i < l.length; i += 4) poe({ a, ts: l.slice(i, i + 4) });
+  let ordem = ordem0, feita = '';
+  // os temas chegam do que mais cai para o que menos cai; na ordem do plano, vale o dia de cada um
+  const naOrdem = () => (ordem === 'cai' ? temas : [...temas].sort((x, y) => (V(x.k).d || '9').localeCompare(V(y.k).d || '9')));
+  /** distribui os temas nas folhas; se a ordem mudou, continua no mesmo lugar em que ela estava */
+  function organiza() {
+    const lista = naOrdem(), chave = lista.map((t) => t.k).join();
+    if (chave === feita) return;
+    feita = chave;
+    const ali = PG[at], tema = ali?.ts?.[0].k;
+    PG = [];
+    const poe = (p: Omit<Pag, 'i'>) => PG.push({ ...p, i: PG.length });
+    for (const a of areas) {
+      const l = lista.filter((t) => t.a === a.id);
+      if (PG.length % 2) poe({ a, vazia: true }); // a abertura da área fica sempre à esquerda
+      inicio.set(a.id, PG.length);
+      poe({ a, dv: l });
+      l.forEach((t, i) => { corDe.set(t.k, i % 5); pagDe.set(t.k, PG.length + Math.floor(i / 4)); });
+      for (let i = 0; i < l.length; i += 4) poe({ a, ts: l.slice(i, i + 4) });
+    }
+    if (PG.length % 2) poe({ a: areas[areas.length - 1], vazia: true });
+    if (ali) at = tema ? pagDe.get(tema)! : inicio.get(ali.a.id)!;
   }
-  if (PG.length % 2) poe({ a: areas[areas.length - 1], vazia: true });
+  organiza();
 
-  let at = 0, pena = 0;
   let arma: number | null = null, prova: Prova | null = null, zk: string | null = null;
   let tampa = false, virando = false, aberto = false, sujo = false;
   try { at = Math.max(0, Math.min(PG.length - 1, Number(localStorage.getItem(ULT)) || 0)); } catch { /* ignore */ }
@@ -119,7 +133,7 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     pinta0(el, p.a);
     if (p.dv) {
       el.className += ' dv';
-      el.innerHTML = `<div class="cab"><span class="gi">${icone(p.a.ic, innerHeight > 600 ? 54 : 36)}</span><div><h2>${p.a.nn}</h2><p>${p.dv.filter((t) => escrito(t.k)).length} de ${p.dv.length} temas escritos</p></div></div><div class="sl">${p.dv.map((t) => `<button class="su ${V(t.k).ok ? 'feito' : ''}" data-p="${pagDe.get(t.k)}"><span class="bo">${icone(t.ic, 20)}</span><span class="no">${esc(t.n)}</span><i></i><em>${pagDe.get(t.k)! + 1}</em></button>`).join('')}</div>`;
+      el.innerHTML = `<div class="cab"><span class="gi">${icone(p.a.ic, innerHeight > 600 ? 54 : 36)}</span><div><h2>${p.a.nn}</h2><p>${p.dv.filter((t) => escrito(t.k)).length} de ${p.dv.length} temas escritos</p></div></div><div class="ord" role="radiogroup" aria-label="Ordem dos temas">${([['plano', 'Ordem do plano'], ['cai', 'O que mais cai']] as const).map(([o, n]) => `<button role="radio" aria-checked="${ordem === o}" class="${ordem === o ? 'on' : ''}" data-o="${o}">${n}</button>`).join('')}</div><div class="sl">${p.dv.map((t) => `<button class="su ${V(t.k).ok ? 'feito' : ''}" data-p="${pagDe.get(t.k)}"><span class="bo">${icone(t.ic, 20)}</span><span class="no">${esc(t.n)}</span><i></i><em>${pagDe.get(t.k)! + 1}</em></button>`).join('')}</div>`;
     } else if (p.ts) el.innerHTML = `<div class="hd"><span>${[...new Set(p.ts.map((t) => t.e))].join(' e ')}</span><b>${i + 1}</b></div><div class="gq">${p.ts.map(quadrado).join('')}</div>`;
     // mede fora da tela: a letra encolhe até o texto caber no quadrado
     const s = $('.medida');
@@ -164,6 +178,7 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
   }
   let E: HTMLElement, D: HTMLElement | null = null;
   function mostra() {
+    organiza();
     if (dois()) at -= at % 2;
     sujo = false;
     const rol = $('.sl', palco)?.scrollTop ?? 0;
@@ -305,6 +320,16 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     if (virando || performance.now() - arr < 350) return;
     const t = e.target as Element, m = t.closest('mark');
     if (m && tampa) { m.classList.toggle('v'); som('bolhona', 0.6); return; }
+    const o = t.closest<HTMLElement>('[data-o]')?.dataset.o as Ordem | undefined;
+    if (o) {
+      if (o === ordem) return;
+      ordem = o;
+      som('embaralha', 0.6);
+      acoes.ordem(o);
+      mostra();
+      if (!calmo()) $$('.sl .su', palco).slice(0, 14).forEach((x, i) => x.animate([{ transform: 'translateX(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 25, fill: 'backwards', easing: 'cubic-bezier(.3,1.3,.5,1)' }));
+      return;
+    }
     const b = t.closest<HTMLElement>('[data-p]');
     if (b) return void ir(Number(b.dataset.p));
     const q = t.closest<HTMLElement>('.q');
@@ -340,7 +365,7 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     zp.innerHTML = `<header><em>${icone(t.ic, 30)}</em><h2><b>${esc(t.n)}</b><small>${esc(sub)}</small></h2><button class="r" data-z="x" aria-label="${prova ? 'Sair' : 'Guardar e fechar'}">${prova ? '✕' : '✓'}</button></header><div class="cor">${erros}<div class="ed" ${ler ? '' : 'contenteditable="true"'} role="textbox" aria-multiline="true" aria-label="Resumo de ${esc(t.n)}" spellcheck="false" data-p="${ler ? 'Este quadrado ainda está em branco.' : 'O que você lembra, sem olhar o material?'}"></div></div><div class="lin"></div>`;
     ed()!.innerHTML = v.txt;
     faltam();
-    conta();
+    cabeTudo();
     armar(null);
     hist = [ed()!.innerHTML];
     base = limpaHtml(v.txt);
@@ -349,12 +374,25 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     const fi = $('.fi'), o = de.getBoundingClientRect(), f = fi.getBoundingClientRect();
     fi.animate([{ transform: `translate(${o.left + o.width / 2 - f.left - f.width / 2}px,${o.top + o.height / 2 - f.top - f.height / 2}px) scale(${o.width / f.width},${o.height / f.height})`, opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 330, easing: 'cubic-bezier(.3,1.25,.5,1)' });
   }
+  /** diminui a letra até o resumo aparecer inteiro, sem deslizar (com o teclado aberto não mexe) */
+  function cabeTudo() {
+    const c = zp.querySelector<HTMLElement>('.cor');
+    if (!c || !ed() || zm.classList.contains('kb')) return;
+    zp.style.removeProperty('--fz');
+    let f = parseFloat(getComputedStyle(ed()!).fontSize);
+    while (c.scrollHeight > c.clientHeight + 1 && f > 12) zp.style.setProperty('--fz', `${(f -= 0.5)}px`);
+    conta();
+  }
   /** aparece um erro por vez, para a folha não sumir debaixo deles */
   function faltam() {
     const l = $$('.er', zp);
     if (l.length) $('span', l[0]).textContent = l.length > 1 ? `mais ${l.length - 1}` : '';
   }
   function conta() {
+    // conta as linhas do jeito que aparecem na folha dela: mesma largura e mesmo tamanho de letra
+    const cs = getComputedStyle(ed()!);
+    med.style.width = `${ed()!.clientWidth - parseFloat(cs.paddingLeft) * 2}px`;
+    med.style.setProperty('--fz', cs.fontSize);
     const n = linhas(ed()!.innerHTML), l = $('.lin', zp);
     l.textContent = n > MAX ? `${n - MAX} ${n - MAX > 1 ? 'linhas' : 'linha'} a mais. O que dá para cortar?` : n ? `${n} de ${MAX} linhas` : 'Só o que você esqueceria. Até 10 linhas.';
     l.classList.toggle('ch', n > MAX);
@@ -409,6 +447,7 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     acoes.visto(zk!, x.t);
     b.closest('.er')!.remove();
     faltam();
+    cabeTudo();
     $$('.er', zp).forEach((c, i) => c.querySelectorAll<HTMLElement>('button').forEach((y) => { if (y.dataset.l != null) y.dataset.l = String(i); else y.dataset.t = String(i); }));
   });
 
@@ -434,7 +473,7 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     const e = ed()!;
     if (e.innerHTML === '<br>') e.innerHTML = '';
     clearTimeout(tm);
-    tm = window.setTimeout(() => { passo(); guarda(); }, 600);
+    tm = window.setTimeout(() => { passo(); guarda(); cabeTudo(); }, 600);
   });
   ouve(zp, 'paste', (e: ClipboardEvent) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? ''); });
   ouve(zp, 'drop', (e: DragEvent) => e.preventDefault());
@@ -676,7 +715,7 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     if (e.key === 'ArrowLeft') void ir(at - passoP());
   });
   let rz = 0;
-  ouve(window, 'resize', () => { clearTimeout(rz); rz = window.setTimeout(() => { if (!aberto || prova) return; if (virando || zk) sujo = true; else mostra(); }, 140); });
+  ouve(window, 'resize', () => { clearTimeout(rz); rz = window.setTimeout(() => { if (!aberto) return; if (zk) cabeTudo(); if (prova) return; if (virando || zk) sujo = true; else mostra(); }, 140); });
   // teclado do celular: o quadrado ocupa só o pedaço que sobra da tela
   const vv = window.visualViewport;
   if (vv) {
@@ -685,7 +724,9 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
       zm.style.height = `${vv.height}px`;
       zm.style.top = `${vv.offsetTop}px`;
       const kb = foco() && (vv.height < innerHeight - 90 || vv.height < 240);
+      const era = zm.classList.contains('kb');
       zm.classList.toggle('kb', kb);
+      if (era && !kb) cabeTudo();
       const s = getSelection();
       if (kb && s?.rangeCount) setTimeout(() => {
         const r = zp.querySelector('.cor');
@@ -706,10 +747,11 @@ export function montaCaderno(areas: AreaCad[], temas: TemaCad[], icone: (n: stri
     /** Esc: fecha o quadrado e, depois, o caderno */
     volta() { if (zk && !prova) fechaQ(); else fecha(); },
     /** chegou dado novo (outro aparelho, outra aba do app) */
-    atualiza(n: Map<string, Vivo>) {
-      const igual = JSON.stringify([...n]) === JSON.stringify([...vivos]);
+    atualiza(n: Map<string, Vivo>, o: Ordem) {
+      const igual = o === ordem && JSON.stringify([...n]) === JSON.stringify([...vivos]);
       if (igual) return;
       vivos = n;
+      ordem = o;
       // quadrado aberto: se ela não mexeu, mostra o que chegou; se mexeu, vale o que está escrevendo
       const e = ed();
       if (zk && e && !prova && !foco() && limpaHtml(e.innerHTML) === base && V(zk).txt !== base) {

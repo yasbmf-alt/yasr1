@@ -12,7 +12,7 @@ import { RANK, type Dia } from './dias';
 import { Anel, calmo, dm, ini, mexe, pct, Porta, somVida, ultimaOrigem, useTela, vars, vida } from './mz';
 import { PlanIcon } from './PlanIcon';
 import { Testar } from './Testar';
-import { specOf, themeByKey, type ThemeRow } from './plano';
+import { specOf, themeByKey, THEMES, type ThemeRow } from './plano';
 
 export function Ficha({ k, row, dia, onClose, onCaderno }: { k: string; row: ThemeRow; dia?: Dia; onClose: () => void; onCaderno: (k: string) => void }) {
   const { data } = useStore();
@@ -43,6 +43,7 @@ export function Ficha({ k, row, dia, onClose, onCaderno }: { k: string; row: The
   useEffect(() => { if (!agora) return; const id = setTimeout(() => setAgora(null), 600); return () => clearTimeout(id); }, [agora]);
 
   const r = RANK.get(k)!;
+  const faixa = 5 - Math.ceil(r / (THEMES.length / 5));
   const acc = row.questions ? row.correct / row.questions : 0;
   const decks = data.decks.filter((d) => row.topic && d.topicId === row.topic.id);
   const nf = data.cards.filter((c) => decks.some((d) => d.id === c.deckId)).length;
@@ -52,7 +53,7 @@ export function Ficha({ k, row, dia, onClose, onCaderno }: { k: string; row: The
   return (
     <>
       <Porta>
-        <div className="fi on fic" onClick={(e) => { if (e.target === e.currentTarget) fecha(); }}>
+        <div className="fi on" onClick={(e) => { if (e.target === e.currentTarget) fecha(); }}>
           <div ref={folha} role="dialog" aria-modal="true" aria-label={t.n} style={{ ...vars({ c: sp.c, k: sp.k }), animation: 'none' }}>
             <div className="fhz">
               <button className="x" onClick={fecha} aria-label="Fechar">✕</button>
@@ -60,27 +61,27 @@ export function Ficha({ k, row, dia, onClose, onCaderno }: { k: string; row: The
               <button ref={icone} className={`cir bigz vv ${vida(t.ic)}`} aria-label="Tocar no ícone" onClick={(e) => { somVida(t.ic); mexe(e.currentTarget, 'pula'); }}><PlanIcon name={t.ic} size={52} /></button>
               <div className="ps"><span>{t.e}</span>{quando && <span>{quando === today() ? 'Hoje' : `Dia ${dm(quando)}`}</span>}</div>
               <div className="fg">
-                <div><b><img src={alvo} alt="" />{t.p}</b>{t.p === 1 ? 'questão' : 'questões'} PSU</div>
-                <div><b><img src={estrela} alt="" />{t.i}</b>{t.i === 1 ? 'questão' : 'questões'} INEP</div>
-                <div><b>{r}º</b>mais cobrado</div>
-                <div><b>{row.questions ? <><Anel p={acc} c="#b7d32f" />{pct(acc)}%</> : '—'}</b>{row.questions ? `acertei ${row.correct}/${row.questions}` : 'meu acerto'}</div>
+                <div>Questões no PSU<br /><b>{t.p}</b><img src={alvo} alt="" /></div>
+                <div>Ranking<br /><b>{r}º</b> de {THEMES.length}<div className="brs">{[7, 10, 14, 19, 25].map((h, i) => <i key={h} className={i === faixa ? 'a' : ''} style={{ height: h }} />)}</div></div>
+                <div className="ac"><span className="an"><Anel p={acc} c="#b7d32f" />{row.questions ? `${pct(acc)}%` : '—'}</span><span>Seu acerto<br /><b>{row.correct}/{row.questions}</b></span></div>
+                <div>Questões no INEP<br /><b>{t.i}</b><img src={estrela} alt="" /></div>
               </div>
             </div>
             <div className="ft"><h2>Checklist do tema</h2><span>{on.size} de {t.it.length}</span></div>
-            <div className="its">{t.it.map((x) => (
+            {t.it.map((x) => (
               <button key={x} role="checkbox" aria-checked={on.has(x)} className={`it ${on.has(x) ? 'ok' : ''} ${agora === x ? 'agora' : ''}`} onClick={() => { if (marca(x)) setAgora(x); }}>
-                <span><i>✓</i><s>{x}</s></span>{est.sexta?.includes(x) && <em className="sx">sexta</em>}
+                <span><i>✓</i>{x}</span>{est.sexta?.includes(x) && <em className="sx">sexta</em>}
               </button>
-            ))}</div>
+            ))}
             {extra.length > 0 && (
               <>
-                <h2 className="tt">Para a sexta</h2>
-                <div className="pts">{extra.map((x) => <button key={x} title="Tocar para tirar" onClick={() => { som('lapis', 0.9); muda((e) => ({ sexta: (e.sexta ?? []).filter((y) => y !== x) })); }}>{x}</button>)}</div>
+                <h2 style={{ margin: '14px 2px 8px' }}>Para a sexta</h2>
+                <div className="pts" style={{ marginBottom: 6 }}>{extra.map((x) => <button key={x} title="Tocar para tirar" onClick={() => { som('lapis', 0.9); muda((e) => ({ sexta: (e.sexta ?? []).filter((y) => y !== x) })); }}>{x}</button>)}</div>
               </>
             )}
-            <h2 className="tt">Testar este tema</h2>
+            <h2 style={{ margin: '20px 2px 0' }}>Testar este tema</h2>
             <Testar k={k} onOuvir={onClose} />
-            <button className="bt" onClick={() => { onClose(); if (row.topic && nf) ui.studyDeck(`tema:${row.topic.id}`); else ui.studyDeck(`importar:${k}`); }}>{nf ? 'Fazer os flashes deste tema' : 'Importar flashes deste tema'}</button>
+            <button className="bt" style={{ marginTop: 12 }} onClick={() => { onClose(); if (row.topic && nf) ui.studyDeck(`tema:${row.topic.id}`); else ui.studyDeck(`importar:${k}`); }}>{nf ? 'Fazer os flashes deste tema' : 'Importar flashes deste tema'}</button>
             <div className="ata">
               <MedwayButton theme={t} className="ch" />
               <button className="ch" onClick={() => { onClose(); ui.openCaderno(k); }}>Abrir no caderno</button>

@@ -3,12 +3,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useUI } from '../components/ui';
 import { useStore } from '../data/store';
 import { papel, som } from '../logic/sons';
-import { diasDoPlano } from '../r1/dias';
+import { diasDoPlano, RANKING } from '../r1/dias';
 import { errosDe, estudoDe } from '../r1/estudo';
 import raw from '../r1/icones.json';
 import { calmo, MA, useTela, vars } from '../r1/mz';
 import { PlanIcon } from '../r1/PlanIcon';
-import { planRows, themeDate, THEMES } from '../r1/plano';
+import { planRows } from '../r1/plano';
 import './caderno.css';
 import { limpaHtml, montaCaderno, type AreaCad, type Vivo } from './motor';
 
@@ -21,20 +21,13 @@ const TOM: Record<string, [string, string, string]> = {
 };
 const AREAS: AreaCad[] = MA.map((a) => ({ id: a.id, nn: a.nn, ic: a.ic, c: TOM[a.id][0], b: TOM[a.id][1], k: TOM[a.id][2] }));
 
-// a ordem das folhas não muda nunca: especialidades e temas na ordem em que aparecem no plano
-const quando = (k: string) => themeDate.get(k) ?? '9';
-const TEMAS = (() => {
-  const esp = new Map<string, string>();
-  for (const t of THEMES) { const c = `${t.a}|${t.e}`, d = quando(t.k); if (d < (esp.get(c) ?? '99')) esp.set(c, d); }
-  return THEMES
-    .map(({ k, n, a, e, p, ic }) => ({ k, n, a: a as string, e, p, ic }))
-    .sort((x, y) => esp.get(`${x.a}|${x.e}`)!.localeCompare(esp.get(`${y.a}|${y.e}`)!) || x.e.localeCompare(y.e) || quando(x.k).localeCompare(quando(y.k)));
-})();
+const TEMAS = RANKING.map(({ k, n, a, e, p, ic }) => ({ k, n, a: a as string, e, p, ic })); // do que mais cai para o que menos cai
 const IC = raw as unknown as Record<string, [number, string]>;
 const icone = (n: string, s: number) => (IC[n] ? `<svg width="${s}" height="${s}" viewBox="0 0 ${IC[n][0]} ${IC[n][0]}" aria-hidden="true">${IC[n][1]}</svg>` : '');
 
 export default function CadernoPage() {
-  const { data, snapshot, saveEstudo } = useStore();
+  const { data, snapshot, saveEstudo, saveSettings } = useStore();
+  const ordem = data.settings.cadernoOrdem ?? 'plano';
   const ui = useUI();
   const [aberto, setAberto] = useState(false);
   const [virando, setVirando] = useState(false);
@@ -54,7 +47,8 @@ export default function CadernoPage() {
 
   useEffect(() => {
     const muda = (k: string, f: (e: ReturnType<typeof estudoDe>) => object) => { const e = estudoDe(snapshot().estudo, k); saveEstudo({ ...e, ...f(e) }); };
-    const m = montaCaderno(AREAS, TEMAS, icone, new Map(vivos), {
+    const m = montaCaderno(AREAS, TEMAS, icone, new Map(vivos), ordem, {
+      ordem: (cadernoOrdem) => saveSettings({ cadernoOrdem }),
       grava: (k, caderno) => muda(k, () => ({ caderno })),
       visto: (k, x) => muda(k, (e) => ({ visto: [...new Set([...(e.visto ?? []), x])] })),
       fechou: () => { setAberto(false); setVirando(false); },
@@ -63,7 +57,7 @@ export default function CadernoPage() {
     return () => { motor.current = null; m.desmonta(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { motor.current?.atualiza(new Map(vivos)); }, [vivos]);
+  useEffect(() => { motor.current?.atualiza(new Map(vivos), ordem); }, [vivos, ordem]);
   useTela(aberto, () => motor.current?.volta());
 
   const { pendingCaderno } = ui;
