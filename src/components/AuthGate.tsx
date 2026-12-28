@@ -8,6 +8,15 @@ type Mode = 'entrar' | 'criar' | 'esqueci' | 'nova-senha';
 
 // o link do e-mail chega com "type=recovery" no endereço; o Supabase limpa o
 // endereço logo ao abrir, então guardamos antes se veio do "esqueci a senha"
+const LINK_ERROR = (() => {
+  if (typeof location === 'undefined') return null;
+  const q = new URLSearchParams((location.hash.replace(/^#/, '').split('#').pop() ?? '') + '&' + location.search.replace(/^\?/, ''));
+  const code = q.get('error_code') || q.get('error');
+  if (!code) return null;
+  return code.includes('expired') || code === 'access_denied'
+    ? 'Esse link já foi usado ou expirou. Peça um novo em “Esqueci a senha” e abra só o último e-mail, direto no Safari.'
+    : `O link não funcionou (${code}). Peça um novo em “Esqueci a senha”.`;
+})();
 const CAME_TO_RESET = typeof location !== 'undefined' && /type=recovery|nova-senha/.test(location.hash + location.search);
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -54,7 +63,7 @@ function Login({ initial, onDone }: { initial: Mode; onDone: () => void }) {
   const [pass, setPass] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: 'erro' | 'ok'; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'erro' | 'ok'; text: string } | null>(LINK_ERROR ? { tone: 'erro', text: LINK_ERROR } : null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
