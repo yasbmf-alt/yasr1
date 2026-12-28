@@ -29,8 +29,8 @@ export const MIN_ACC = 0.8;
 export const isGot = (r: ThemeRow) => r.pct === 1 && r.questions >= MIN_Q && r.correct / r.questions >= MIN_ACC;
 const needs = (r: ThemeRow) =>
   r.pct < 1 ? `faltam ${r.t.it.length - r.done} itens do checklist`
-    : r.questions < MIN_Q ? `faça ${MIN_Q - r.questions} questões${r.questions ? ' a mais' : ''} para colar`
-      : `acerto em ${pc(r.correct / r.questions)}: chegue a 80% para colar`;
+    : r.questions < MIN_Q ? `Faça ${MIN_Q - r.questions} questões${r.questions ? ' a mais' : ''} para colar`
+      : `Acerto em ${pc(r.correct / r.questions)}: chegue a 80% para colar`;
 // pontos: 10 por item marcado; tema raro vale o dobro
 const ptsOf = (r: ThemeRow) => r.done * (isRare(r.t) ? 20 : 10);
 const MAX_PTS = [...themeByKey.values()].reduce((a, t) => a + t.it.length * (isRare(t) ? 20 : 10), 0);
@@ -158,7 +158,7 @@ function Affirmation() {
           “{AFFIRM[i]}”
         </motion.span>
       </AnimatePresence>
-      <small>toque para outra ✨</small>
+      <small>Toque para outra ✨</small>
     </button>
   );
 }
@@ -191,16 +191,16 @@ function TodayCard({ byKey, onOpen }: { byKey: Map<string, ThemeRow>; onOpen: (k
       </button>
       {r && (
         <div className="r1x-mini">
-          <span><b>{r.done}/{th.it.length}</b>itens</span>
-          <span><b>{r.questions}</b>questões</span>
-          <span><b>{r.questions ? pc(r.correct / r.questions) : '—'}</b>acerto</span>
-          <span className={isGot(r) ? 'ok' : ''}><b>{isGot(r) ? '🎴' : `${RANK.get(k)}º`}</b>{isGot(r) ? 'colada!' : 'no ranking'}</span>
+          <span><b>{r.done}/{th.it.length}</b>Itens</span>
+          <span><b>{r.questions}</b>Questões</span>
+          <span><b>{r.questions ? pc(r.correct / r.questions) : '—'}</b>Acerto</span>
+          <span className={isGot(r) ? 'ok' : ''}><b>{isGot(r) ? '🎴' : `${RANK.get(k)}º`}</b>{isGot(r) ? 'Colada!' : 'No ranking'}</span>
         </div>
       )}
       <Checklist theme={th} />
       <div className="r1x-foot">
         <span>{r && !isGot(r) ? `🎴 ${needs(r)}` : `+${isRare(th) ? 20 : 10} pontos por item`}</span>
-        {mission && <button className="r1x-link" onClick={() => ui.openMission(mission.id)}>abrir missão ›</button>}
+        {mission && <button className="r1x-link" onClick={() => ui.openMission(mission.id)}>Abrir missão ›</button>}
       </div>
     </section>
   );
@@ -276,10 +276,10 @@ function YearMap() {
     <section className="r1x-sec r1x-year">
       <h2 className="r1x-h">🗺️ A estrada do ano <small>dia {Math.min(dayN, totalDays)} de {totalDays}</small></h2>
       <div className="r1x-ysum">
-        <span><b>{allD}</b>/{allT} missões feitas</span>
-        <span><b>{weeks[wkNow]?.done ?? 0}</b>/{weeks[wkNow]?.total ?? 0} nesta semana</span>
-        <span><b>{PROVAS.filter(([d]) => d < t).length}</b>/{PROVAS.length} chefões vencidos</span>
-        <span><b>{Math.max(0, diffDays(end, t))}</b> dias de estrada</span>
+        <span><b>{allD}</b>/{allT} Missões feitas</span>
+        <span><b>{weeks[wkNow]?.done ?? 0}</b>/{weeks[wkNow]?.total ?? 0} Nesta semana</span>
+        <span><b>{PROVAS.filter(([d]) => d < t).length}</b>/{PROVAS.length} Chefões vencidos</span>
+        <span><b>{Math.max(0, diffDays(end, t))}</b> Dias de estrada</span>
       </div>
       <div className="r1x-road" ref={box}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A estrada do ano, com as fases, as provas e onde você está">
@@ -321,13 +321,13 @@ function YearMap() {
               <circle r="13" className="me-c" />
               <text y="5" textAnchor="middle">🚗</text>
               <rect x="-22" y="-38" width="44" height="17" rx="8" className="me-tag" />
-              <text y="-26" textAnchor="middle" className="me-l">você</text>
+              <text y="-26" textAnchor="middle" className="me-l">Você</text>
             </g>
           </g>
           <text x={W - PAD} y={yOf(W - PAD) - 18} textAnchor="end" className="goal">🏁 R1 Otorrino</text>
         </svg>
       </div>
-      <div className="r1x-legend"><span><i className="wk full" />semana feita</span><span><i className="wk half" />pela metade</span><span><i className="wk" />por vir</span><span>🚩 simulado · 👑 prova grande</span></div>
+      <div className="r1x-legend"><span><i className="wk full" />Semana feita</span><span><i className="wk half" />Pela metade</span><span><i className="wk" />Por vir</span><span>🚩 Simulado · 👑 Prova grande</span></div>
       <button className="btn btn-quiet btn-sm" onClick={() => { play('pop'); setOpen(!open); }}>{open ? 'Esconder as semanas' : 'Ver as semanas do plano'}</button>
       {open && <Weeks />}
     </section>
@@ -400,7 +400,7 @@ function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: Th
           </div>
           <div className="r1x-tiles">
             <div className="r1x-tile big">
-              <small>no ranking do PSU</small>
+              <small>No ranking do PSU</small>
               <b>{RANK.get(th.k)}º<u> de {themeByKey.size}</u></b>
               <span className="r1x-meter"><motion.i initial={{ width: 0 }} animate={{ width: `${(th.p / maxP) * 100}%` }} transition={{ duration: 0.8 }} /></span>
               <small>{th.p} questões · {share(th.p, TOTAL_PSU)} da prova · INEP {th.i}</small>
@@ -411,17 +411,17 @@ function ThemeSheet({ k, row, onClose, onCaderno }: { k: string | null; row?: Th
                 <motion.circle cx="32" cy="32" r={R} fill="none" stroke="var(--k)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${C} ${C}`} transform="rotate(-90 32 32)" initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - (acc ?? 0)) }} transition={{ duration: 1 }} />
               </svg>
               <b>{acc == null ? '—' : pc(acc)}</b></span>
-              <small>{row?.questions ? `${row.correct}/${row.questions} certas` : 'sem questões ainda'}</small>
+              <small>{row?.questions ? `${row.correct}/${row.questions} certas` : 'Sem questões ainda'}</small>
             </div>
             <div className="r1x-tile">
-              <small>checklist</small>
+              <small>Checklist</small>
               <b>{row?.done ?? 0}<u>/{th.it.length}</u></b>
               <span className="r1x-steps">{th.it.map((x, i) => <i key={x} className={i < (row?.done ?? 0) ? 'on' : ''} />)}</span>
             </div>
             <div className={`r1x-tile ${row && isGot(row) ? 'got' : ''}`}>
-              <small>figurinha</small>
+              <small>Figurinha</small>
               <b>{row && isGot(row) ? '🎴' : '🔒'}</b>
-              <small>{row ? (isGot(row) ? 'colada!' : needs(row)) : ''}</small>
+              <small>{row ? (isGot(row) ? 'Colada!' : needs(row)) : ''}</small>
             </div>
           </div>
           <Checklist theme={th} />

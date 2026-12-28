@@ -169,28 +169,7 @@ export function Flashcards() {
             </div>
           ) : (
             <>
-              <div className="fc-views seg" role="tablist" aria-label="Como ver os temas">
-                <button role="tab" aria-selected={view === 'mapa'} className={view === 'mapa' ? 'is-on' : ''} onClick={() => setView('mapa')}>🏝️ Mapa das Ilhas</button>
-                <button role="tab" aria-selected={view === 'temas'} className={view === 'temas' ? 'is-on' : ''} onClick={() => setView('temas')}>🗂️ Meus Temas</button>
-              </div>
-              <AnimatePresence mode="wait">
-                {view === 'temas' ? (
-                  <MyTopics key="temas" groups={groups} onStudy={(g, m) => studyDecks(g.decks.map((d) => d.id), m, g.name)} onOpenDeck={setDeckId} />
-                ) : island ? (
-                  <SpecialtyPage
-                    key={island}
-                    island={island}
-                    groups={groups}
-                    onBack={() => setIsland(null)}
-                    onStudy={(g, m) => studyDecks(g.decks.map((d) => d.id), m, g.name)}
-                    onOpenDeck={setDeckId}
-                  />
-                ) : (
-                  <motion.div key="arq" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.03 }}>
-                    <Archipelago groups={groups} onIsland={(i) => { play('page'); setIsland(i); }} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <MyTopics groups={groups} onStudy={(g, m) => studyDecks(g.decks.map((d) => d.id), m, g.name)} onOpenDeck={setDeckId} />
             </>
           )}
         </>
@@ -249,9 +228,9 @@ function StudyHub({ onNew, onDue, onErrors, onTurbo, onToday, onResume, studying
     setTimeout(() => { setDealing(false); onToday(); }, 420);
   };
   const opts = [
-    { e: '⏳', l: 'só revisar', n: nDue, on: onDue },
-    { e: '🎯', l: 'só erros', n: nErr, on: onErrors },
-    { e: '🌱', l: 'só novos', n: nNew, on: onNew },
+    { e: '⏳', l: 'Só revisar', n: nDue, on: onDue },
+    { e: '🎯', l: 'Só erros', n: nErr, on: onErrors },
+    { e: '🌱', l: 'Só novos', n: nNew, on: onNew },
   ];
   return (
     <section className="fh">
@@ -267,24 +246,24 @@ function StudyHub({ onNew, onDue, onErrors, onTurbo, onToday, onResume, studying
               <>
                 <small>PILHA DE HOJE</small>
                 <b>{total}</b>
-                <span>{total === 1 ? 'cartão' : 'cartões'} · {nDue} revisões{nErr ? ` · ${nErr} erros` : ''}{newCap ? ` · ${newCap} novos` : ''}</span>
+                <span>{total === 1 ? 'Cartão' : 'Cartões'} · {nDue} revisões{nErr ? ` · ${nErr} erros` : ''}{newCap ? ` · ${newCap} novos` : ''}</span>
                 <em>Começar ▶</em>
               </>
             ) : (
               <>
                 <span className="fh-zen">🌿</span>
                 <b className="sm">Tudo em dia</b>
-                <span>nenhum cartão esperando você</span>
+                <span>Nenhum cartão esperando você</span>
               </>
             )}
           </span>
         </motion.button>
         <div className="fh-side">
           <div className={`fh-goal ${hit ? 'is-hit' : ''}`}>
-            <span className="fh-goal-n"><b>{doneToday}</b>/{goal} hoje</span>
+            <span className="fh-goal-n"><HoursJar minutes={doneToday} goal={goal} size={44} /><span><b>{doneToday}</b>/{goal} hoje</span></span>
             <span className="fh-goal-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${Math.min(100, (doneToday / Math.max(1, goal)) * 100)}%` }} /></span>
             <span className="fh-goal-ctl">
-              <em>{hit ? (doneToday > goal ? `+${doneToday - goal} bônus ✨` : 'meta batida! 🎉') : 'meta do dia'}</em>
+              <em>{hit ? (doneToday > goal ? `+${doneToday - goal} bônus ✨` : 'Meta batida! 🎉') : 'Meta do dia'}</em>
               <button onClick={() => saveSettings({ flashGoal: Math.max(5, goal - 5) })} aria-label="Diminuir meta">−</button>
               <button onClick={() => saveSettings({ flashGoal: Math.min(500, goal + 5) })} aria-label="Aumentar meta">+</button>
             </span>
@@ -293,7 +272,7 @@ function StudyHub({ onNew, onDue, onErrors, onTurbo, onToday, onResume, studying
             {opts.map((o) => (
               <button key={o.l} disabled={!o.n} onClick={() => { play('pop'); o.on(); }}><i>{o.e}</i>{o.l}<b>{o.n}</b></button>
             ))}
-            <button className="t" onClick={onTurbo}><i>⚡</i>turbo<b>›</b></button>
+            <button className="t" onClick={onTurbo}><i>⚡</i>Turbo<b>›</b></button>
           </div>
           {streak > 0 && <p className="fh-streak">🔥 {streak} {streak === 1 ? 'dia' : 'dias'} seguidos</p>}
         </div>

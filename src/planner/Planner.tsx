@@ -21,6 +21,7 @@ import type { DayMark, Mission, Session } from '../types';
 import { COVERS, TAB_SETS, coverOf, inkOn, tabsOf } from './colors';
 import { cardLook, dayInfo, moveMission, nextFreeDay, stepLabel, weekDays, weekdayOf, type DayInfo } from './day';
 
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const DOW_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 // ── Ações comuns ──────────────────────────────────────────────
@@ -118,9 +119,9 @@ function NowCard({ onOpen }: { onOpen: (id: string) => void }) {
       )}
       <div className="pl-steps">
         {m.activities.map((a) => (
-          <span key={a.id} className={a.done ? 'on' : ''}>{a.done ? '✓ ' : ''}{stepLabel(a.type, a.label).replace(/^\S+ /, '')}</span>
+          <span key={a.id} className={a.done ? 'on' : ''}>{a.done ? '✓ ' : ''}{cap(stepLabel(a.type, a.label).replace(/^\S+ /, ''))}</span>
         ))}
-        <button className="pl-open" onClick={() => onOpen(m.id)}>abrir ›</button>
+        <button className="pl-open" onClick={() => onOpen(m.id)}>Abrir ›</button>
       </div>
     </section>
   );
@@ -164,9 +165,9 @@ function HoursClock() {
       </svg>
       <div className="pl-clock-in"><b>{min ? fmtHM(min) : '0h'}</b><span>de {fmtHM(goal)}</span></div>
       <div className="pl-pills">
-        {[5, 10, 15, 30].map((n) => <button key={n} onClick={(e) => add(n, e.currentTarget)}>+{n}</button>)}
+        <button onClick={(e) => add(10, e.currentTarget)}>+10</button>
+        <button onClick={(e) => add(30, e.currentTarget)}>+30</button>
         <button className="b" onClick={(e) => add(60, e.currentTarget)}>+1h</button>
-        <button className="b" onClick={(e) => add(120, e.currentTarget)}>+2h</button>
       </div>
     </section>
   );

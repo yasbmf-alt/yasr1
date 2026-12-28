@@ -139,28 +139,28 @@ function SimHome({ list, onNew, onCorr, onTab }: { list: Simulado[]; onNew: () =
               <span>{fmtLong(next.date)}</span>
             </>
           ) : (
-            <><b>Nada agendado</b><span>marque um na agenda quando quiser</span></>
+            <><b>Nada agendado</b><span>Marque um na agenda quando quiser</span></>
           )}
         </div>
-        {days != null && <div className="sh-cd"><b>{days === 0 ? 'hoje' : days}</b>{days === 0 ? '' : days === 1 ? 'dia' : 'dias'}</div>}
+        {days != null && <div className="sh-cd"><b>{days === 0 ? 'Hoje' : days}</b>{days === 0 ? '' : days === 1 ? 'Dia' : 'Dias'}</div>}
       </section>
 
       <div className="sh-kpis">
-        <div><b>{list.length}</b><span>feitos</span></div>
-        <div><b>{fmtPct(avg)}</b><span>média</span></div>
-        <div><b>{fmtPct(best)}</b><span>melhor</span></div>
-        <div className={pending.length ? 'warn' : 'ok'}><b>{pending.length || '✓'}</b><span>{pending.length ? 'correções abertas' : 'tudo corrigido'}</span></div>
+        <div><b>{list.length}</b><span>Feitos</span></div>
+        <div><b>{fmtPct(avg)}</b><span>Média</span></div>
+        <div><b>{fmtPct(best)}</b><span>Melhor</span></div>
+        <div className={pending.length ? 'warn' : 'ok'}><b>{pending.length || '✓'}</b><span>{pending.length ? 'Correções abertas' : 'Tudo corrigido'}</span></div>
       </div>
 
       {ps.length > 1 && (
         <section className="sh-trend">
-          <div className="sh-trend-h"><b>Sua evolução</b><button className="link" onClick={() => onTab('provas')}>ver gráficos ›</button></div>
+          <div className="sh-trend-h"><b>Sua evolução</b><button className="link" onClick={() => onTab('provas')}>Ver gráficos ›</button></div>
           <svg viewBox={`0 0 ${W} ${H}`} aria-label="Evolução dos acertos">
             <line x1="0" x2={W} y1={yv(0.8)} y2={yv(0.8)} className="goal" />
             <motion.polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" className="ln" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1 }} />
             {pts.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="4" className="pt" /><text x={x} y={y - 8} textAnchor="middle" className="pv">{Math.round(ps[i] * 100)}</text></g>)}
           </svg>
-          <small>linha tracejada: 80% de acerto</small>
+          <small>Linha tracejada: 80% de acerto</small>
         </section>
       )}
 
@@ -190,20 +190,20 @@ function SimHome({ list, onNew, onCorr, onTab }: { list: Simulado[]; onNew: () =
                     );
                   })}
                 </div>
-                <span className={`sh-st ${done ? 'ok' : ''}`}>{done ? `✓ correção concluída em ${fmtShort(s.correctionDoneAt!)}` : errs ? `${errs} erros para corrigir` : 'sem correção'}</span>
+                <span className={`sh-st ${done ? 'ok' : ''}`}>{done ? `✓ correção concluída em ${fmtShort(s.correctionDoneAt!)}` : errs ? `${errs} erros para corrigir` : 'Sem correção'}</span>
               </div>
               <div className="sh-tk-r">
                 <b>{fmtPct(v)}</b>
                 <small>{s.correct ?? '—'}/{s.total ?? '—'}</small>
                 {s.minutes ? <small>{fmtMinutes(s.minutes)}</small> : null}
-                <button className="sh-go" onClick={() => onCorr(s.id)}>{done ? 'rever' : 'corrigir'} ›</button>
+                <button className="sh-go" onClick={() => onCorr(s.id)}>{done ? 'Rever' : 'Corrigir'} ›</button>
               </div>
             </motion.article>
           );
         })}
       </div>
       {list.length > 0 && (
-        <button className="sh-diag" onClick={() => onTab('diag')}>🧠 <span><b>Meu Diagnóstico</b><small>o que os seus erros dizem e o que fazer agora</small></span> ›</button>
+        <button className="sh-diag" onClick={() => onTab('diag')}>🧠 <span><b>Meu Diagnóstico</b><small>O que os seus erros dizem e o que fazer agora</small></span> ›</button>
       )}
     </div>
   );

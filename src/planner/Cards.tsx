@@ -36,15 +36,15 @@ export function CardsView({ onOpen }: { onOpen: (id: string) => void }) {
       <div className="cv-head">
         <div>
           <h2>Sua trilha pronta</h2>
-          <p>semana por semana</p>
+          <p>Semana por semana</p>
         </div>
         <label className="cv-search">
           <span aria-hidden="true">🔎</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="buscar tema" aria-label="Buscar tema" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar tema" aria-label="Buscar tema" />
         </label>
       </div>
       <div className="cv-areas">
-        <button className={!area ? 'is-on' : ''} onClick={() => setArea(null)}>todas</button>
+        <button className={!area ? 'is-on' : ''} onClick={() => setArea(null)}>Todas</button>
         {R1_AREAS.map((a) => (
           <button key={a.id} className={area === a.id ? 'is-on' : ''} style={{ ['--k' as string]: a.ink, ['--c' as string]: a.c }} onClick={() => { play('pop'); setArea(area === a.id ? null : a.id); }}>{a.short}</button>
         ))}
@@ -61,7 +61,7 @@ export function CardsView({ onOpen }: { onOpen: (id: string) => void }) {
               <span className="cv-wn">Semana {n}</span>
               <b>{ch.title.replace(/ · semana \d+$/, '')}</b>
               <span className="cv-wd">{fmtRange(ch.startDate, ch.endDate)}</span>
-              {isNow && <em>esta semana</em>}
+              {isNow && <em>Esta semana</em>}
               <span className="cv-wp" style={{ ['--p' as string]: `${(feitos / ms.length) * 100}%` }} title={`${feitos} de ${ms.length} feitos`}><i />{feitos}/{ms.length}</span>
             </header>
             <div className="cv-grid">
