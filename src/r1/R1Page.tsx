@@ -144,23 +144,50 @@ const W = 1560;
 const xDe = (d: string) => 56 + (diffDays(d, INICIO) / 343) * (W - 170);
 const yDe = (x: number) => 128 - 34 * Math.sin(x / 150 + 0.1);
 const PONTOS = Array.from({ length: 60 }, (_, i) => 56 + (i * (W - 170)) / 59);
+const faseDe = (d: string) => Math.max(0, FASES.reduce((a, f, i) => (f.a <= d ? i : a), 0));
 const NOTAS = [0, 2, 4, 5, 7, 5, 4, 2, 1, 3, 5, 6, 8, 6, 5, 3];
 
 /** arrastar a estrada toca: cada semana é uma nota, e você caminha junto */
 function Estrada({ onFase, onFim }: { onFase: (i: number) => void; onFim: () => void }) {
   const rol = useRef<HTMLDivElement>(null);
   const voce = useRef<SVGGElement>(null);
-  const est = useRef({ n: -1, fim: false, mudo: true });
+  const est = useRef({ n: -1, f: -1, fim: false, mudo: true });
+  /** onde a bolinha está para cada rolagem; nas pontas ela acelera para alcançar o primeiro e o último dia */
+  const lugar = (s: number, R: HTMLElement) => {
+    const cw = R.clientWidth, max = R.scrollWidth - cw;
+    if (max < 2) return xDe(today());
+    const sobra = xDe(FIM) - (max + cw * 0.42 + 44);
+    return Math.max(56, Math.min(xDe(FIM), s + Math.min(1, s / 120) * cw * 0.42 + 44 + (1 - Math.min(1, Math.max(0, max - s) / 120)) * sobra));
+  };
   const pinta = () => {
-    const R = rol.current;
-    if (!R) return;
-    const x = R.scrollLeft + Math.min(1, R.scrollLeft / 120) * R.clientWidth * 0.42;
+    const R = rol.current, v = voce.current;
+    if (!R || !v) return;
+    const hoje = today(), xh = xDe(hoje);
+    let x = lugar(R.scrollLeft, R);
+    if (Math.abs(x - xh) < 3) x = xh; // a rolagem anda de pixel em pixel: encaixa no dia de hoje
     const D = R.querySelectorAll('.dt');
     let n = 0;
-    PONTOS.forEach((p, i) => { const a = p <= x + 44; D[i]?.classList.toggle('ac', a); if (a) n = i; });
+    PONTOS.forEach((p, i) => { const a = p <= x + 1; D[i]?.classList.toggle('ac', a); if (a) n = i; });
     const e = est.current;
     if (n !== e.n) { if (!e.mudo) nota(pn(NOTAS[n % 16]), 0.5, 0.09); e.n = n; }
-    voce.current?.setAttribute('transform', `translate(${PONTOS[n] - 52} ${yDe(PONTOS[n]) - 108})`);
+    const d = addDays(INICIO, Math.round(((x - 56) / (W - 170)) * 343));
+    const f = faseDe(d);
+    v.setAttribute('transform', `translate(${x} ${yDe(x)})`);
+    v.querySelector('.quem')!.textContent = d === hoje ? 'Você, hoje' : 'Você em';
+    v.querySelector('.qdo')!.textContent = `${Number(d.slice(8))} de ${MES[Number(d.slice(5, 7)) - 1].slice(0, 3).toLowerCase()}`;
+    if (f !== e.f) {
+      // trocou de fase: a bolinha muda de cor e de desenho, e a data da troca acende
+      v.style.setProperty('--c', FASES[f].c);
+      v.style.setProperty('--k', FASES[f].k);
+      v.querySelectorAll('.icf').forEach((g, i) => g.classList.toggle('on', i === f));
+      R.querySelectorAll('.troca').forEach((g, i) => g.classList.toggle('on', i === f));
+      if (!e.mudo) {
+        som('bolhona', 0.6, 0.9 + f * 0.05);
+        ini(v.querySelector('.bola'), [{ transform: 'scale(1.7)' }, {}], { duration: 420 });
+        ini(R.querySelectorAll('.troca')[f], [{ transform: 'translateY(-9px) scale(1.25)' }, {}], { duration: 420 });
+      }
+      e.f = f;
+    }
     if (R.scrollLeft + R.clientWidth > R.scrollWidth - 12 && !e.fim && !e.mudo) { e.fim = true; festa(); confete(window.innerWidth * 0.7, 230); onFim(); }
     if (R.scrollLeft < R.scrollWidth * 0.7) e.fim = false;
   };
@@ -168,9 +195,10 @@ function Estrada({ onFase, onFim }: { onFase: (i: number) => void; onFim: () => 
     // começa onde ela está hoje
     const R = rol.current;
     if (!R) return;
-    const alvo = Math.max(0, xDe(today()) - 44);
-    const k = R.clientWidth * 0.42;
-    R.scrollLeft = alvo > 120 + k ? alvo - k : alvo / (1 + k / 120) - (alvo < 16 ? 16 : 0);
+    const alvo = Math.max(56, Math.min(xDe(FIM), xDe(today())));
+    let a = 0, b = R.scrollWidth - R.clientWidth;
+    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (lugar(m, R) < alvo) a = m; else b = m; }
+    R.scrollLeft = b < 1 ? 0 : b;
     pinta();
     const id = setTimeout(() => { est.current.mudo = false; }, 600);
     return () => clearTimeout(id);
@@ -179,7 +207,16 @@ function Estrada({ onFase, onFim }: { onFase: (i: number) => void; onFim: () => 
   return (
     <div className="rol" ref={rol} onScroll={pinta}>
       <svg width={W} height="246" viewBox={`0 0 ${W} 246`} role="img" aria-label="A estrada do ano, de hoje até a prova">
-        {PONTOS.map((x) => <circle key={x} className="dt" cx={x} cy={yDe(x)} r="4" />)}
+        {PONTOS.map((x) => <circle key={x} className="dt" cx={x} cy={yDe(x)} r="4" style={vars({ c: FASES[faseDe(addDays(INICIO, Math.round(((x - 56) / (W - 170)) * 343)))].c })} />)}
+        {FASES.map((f) => {
+          const x = xDe(f.a), y = yDe(x);
+          return (
+            <g key={`t${f.a}`} className="troca" style={vars({ c: f.c, k: f.k })}>
+              {y < 146 && <path d={`M${x} ${y + 9}V165`} />}
+              <rect x={x - 4} y="167" width="46" height="19" rx="9.5" /><text x={x + 19} y="180.5" textAnchor="middle">{dm(f.a)}</text>
+            </g>
+          );
+        })}
         {FASES.map((f, i) => {
           const x = xDe(f.a), w = xDe(f.b) - x;
           return (
@@ -192,9 +229,10 @@ function Estrada({ onFase, onFim }: { onFase: (i: number) => void; onFim: () => 
         })}
         <g transform={`translate(${ex} ${yDe(ex)})`}><circle r="30" fill="#fff3b0" /><svg x="-19" y="-19" width="38" height="38" style={{ color: '#735511' }}><PlanIcon name="h:ear-nose-throat" size={38} /></svg></g>
         <text x={ex} y={yDe(ex) + 53} textAnchor="middle" className="tx" fontSize="16" fill="#fff">Otorrino</text>
-        <g className="i-voce" ref={voce} style={{ transition: 'transform .25s' }}>
-          <rect x="17" y="61" width="70" height="30" rx="15" fill="#fff" /><path d="M46 90h12l-6 7z" fill="#fff" />
-          <text x="52" y="81" textAnchor="middle" fontFamily="Figtree" fontWeight="800" fontSize="14" fill="#2e4a7f">Você</text>
+        <g className="i-voce" ref={voce}>
+          <g className="bola"><circle r="15" />{FASES.map((f) => <svg key={f.a} className="icf" x="-10" y="-10" width="20" height="20"><PlanIcon name={f.ic} size={20} /></svg>)}</g>
+          <rect x="-42" y="-65" width="84" height="40" rx="17" fill="#fff" /><path d="M-6 -26h12l-6 7z" fill="#fff" />
+          <text className="quem" y="-49" textAnchor="middle">Você, hoje</text><text className="qdo" y="-33" textAnchor="middle" />
         </g>
       </svg>
     </div>

@@ -672,3 +672,20 @@ main:has(.banner) .mz .top, .banner ~ * .mz .top { margin-top: 0; }
 .mz .fra span { display: block; animation: fraz .6s cubic-bezier(.3,1.3,.5,1); }
 @keyframes fraz { from { opacity: 0; transform: translateY(10px); } }
 .mz .fra .fra-longa { font-size: 21px; line-height: 32px; white-space: nowrap; }
+
+/* estrada do ano: a bolinha veste a cor da fase e cada troca tem a sua data */
+.mz .rol .dt.ac { fill: var(--c); }
+.mz .i-voce { transition: transform .12s linear; }
+.mz .i-voce .bola { transform-box: fill-box; transform-origin: 50% 50%; }
+.mz .i-voce .bola > circle { fill: var(--c); stroke: #fff; stroke-width: 3; transition: fill .35s; }
+.mz .i-voce .icf { display: none; color: var(--k); }
+.mz .i-voce .icf.on { display: block; }
+.mz .i-voce .icf * { animation: none; }
+.mz .i-voce text { font: 700 11.5px var(--B); fill: #625e78; }
+.mz .i-voce .qdo { font: 800 15px var(--D); fill: var(--k); }
+.mz .troca { transform-box: fill-box; transform-origin: 50% 100%; }
+.mz .troca path { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; opacity: .55; }
+.mz .troca rect { fill: rgba(255,255,255,.2); transition: fill .3s; }
+.mz .troca text { font: 800 12px var(--B); fill: #fff; transition: fill .3s; }
+.mz .troca.on rect { fill: #fff; }
+.mz .troca.on text { fill: var(--k); }
