@@ -77,9 +77,12 @@ function CapaCaderno({ i }: { i: number }) {
 // ── Capa: título que toca, luzes e a estrada do ano ───────────
 
 const FRASES = [
-  'vai dar tudo certo', 'um tema por vez', 'a vaga já tem o seu nome', 'Otorrino, me espera', 'errar hoje é acertar no dia da prova',
-  'você já sabe mais do que ontem', 'mais de 90 acertos: é para você', 'você termina o que começa',
+  'tudo vai dar certo', 'já deu certo', 'eu sou capaz de gabaritar a prova', 'um dia de cada vez, eu consigo',
+  'sou feliz, alegre e forte', 'tenho amor e muita sorte aonde quer que eu vá', 'a vaga já tem o meu nome', 'Otorrino, me espera',
+  'eu já sei mais do que ontem', 'eu termino o que começo', 'mais de 90 acertos: é para mim', 'um tema por vez e eu chego lá',
+  'errar hoje é acertar no dia da prova', 'eu confio em mim', 'o que é meu já está a caminho', 'eu estudo com calma',
 ];
+const CHEGOU = FRASES.indexOf('Otorrino, me espera'); // no fim da estrada
 const LUZES: [string, Record<string, string>][] = [
   ['width:190px;height:190px;left:-50px;top:-50px', { t: '9s', x: '90px', y: '70px' }],
   ['width:120px;height:120px;left:64%;top:20px', { l: 'rgba(255,243,176,.75)', t: '12s', x: '-80px' }],
@@ -91,13 +94,18 @@ const css = (s: string) => Object.fromEntries(s.split(';').map((x) => x.split(':
 
 function Capa({ onFase }: { onFase: (i: number) => void }) {
   const { data } = useStore();
-  const [f, setF] = useState(0);
+  const [f, setF] = useState(() => Math.floor(Math.random() * FRASES.length)); // cada visita começa em uma
   const topo = useRef<HTMLDivElement>(null);
   const t = today();
   const plano = data.missions.filter((m) => m.plan === 'r1');
   const ws = weekStart(t);
   const daSemana = plano.filter((m) => m.scheduledDate && m.scheduledDate >= ws && m.scheduledDate <= addDays(ws, 6));
   const ok = (l: typeof plano) => l.filter((m) => missionProgress(m).complete).length;
+  // a frase troca sozinha; tocar nela recomeça a contagem
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden) setF((x) => (x + 1) % FRASES.length); }, 9000);
+    return () => clearInterval(id);
+  }, [f]);
   // de vez em quando, uma estrela cadente
   useEffect(() => {
     const id = setInterval(() => {
@@ -121,8 +129,8 @@ function Capa({ onFase }: { onFase: (i: number) => void }) {
           if (i === 7) { outra(); festa(); confete(window.innerWidth / 2, 130); }
         }}>{c}</button>
       ))}</h1>
-      <button className="fra" onClick={() => { som('bolha', 0.5); outra(); }} aria-label={`${FRASES[f]}. Tocar para outra frase`}>{FRASES[f]}</button>
-      <Estrada onFase={onFase} onFim={() => setF(3)} />
+      <button className="fra" onClick={() => { som('bolha', 0.5); outra(); }} aria-label={`${FRASES[f]}. Tocar para outra frase`}><span key={f} className={FRASES[f].length > 33 ? 'fra-longa' : ''}>{FRASES[f]}</span></button>
+      <Estrada onFase={onFase} onFim={() => setF(CHEGOU)} />
       <div className="tres">
         <span><b>{ok(plano)}/{plano.length}</b>missões</span>
         <span><b>{ok(daSemana)}/{daSemana.length}</b>nesta semana</span>
